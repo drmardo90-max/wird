@@ -1,7 +1,7 @@
 /* WIRD app (Phase 1): Mushaf reader, daily wird by Hijri date, progress, prayer mode, backup, offline. */
 (function () {
 'use strict';
-const VERSION = '1.3.5';
+const VERSION = '1.3.6';
 const FONT_BASE = (location.hostname === 'localhost' && new URLSearchParams(location.search).get('fb')) || 'https://cdn.jsdelivr.net/npm/quran-qcf4@1.1.0/fonts-woff2/';
 const FONT_CACHE = 'wird-fonts-v1';
 const KEY = 'wird_v1';
@@ -12,7 +12,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
 
 /* ---------- state ---------- */
-const DEF = { v: 1, page: 1, since: null, settings: { look: 3, theme: 'dark', hijri: true, tone: 0, bold: 0, dim: 1, marker: true }, ov: {}, ev: [] };
+const DEF = { v: 1, page: 1, since: null, settings: { look: 3, awake: true, theme: 'dark', hijri: true, tone: 0, bold: 0, dim: 1, marker: true }, ov: {}, ev: [] };
 let S;
 try { S = Object.assign({}, DEF, JSON.parse(localStorage.getItem(KEY) || 'null') || {}); } catch (e) { S = Object.assign({}, DEF); }
 S.settings = Object.assign({}, DEF.settings, S.settings || {});
@@ -184,9 +184,30 @@ const prev = () => go(page - 1, false);
 })();
 
 /* ---------- prayer mode ---------- */
-async function lockScreen() {
-  try { if ('wakeLock' in navigator) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); } } catch (e) { /* not allowed */ }
+/* keep the screen on while the app is open (Wake Lock; fallback for older iOS / installed iOS apps: a silent looping video) */
+let nsVideo = null;
+const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function videoKeepAwake() {
+  if (!nsVideo) {
+    nsVideo = document.createElement('video');
+    nsVideo.setAttribute('playsinline', ''); nsVideo.setAttribute('webkit-playsinline', ''); nsVideo.muted = true; nsVideo.loop = true;
+    nsVideo.style.cssText = 'position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:.01;pointer-events:none;z-index:-1';
+    nsVideo.src = 'data:video/mp4;base64,AAAAIGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDEAAAMxbW9vdgAAAGxtdmhkAAAAAAAAAAAAAAAAAAAD6AAAB9AAAQAAAQAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAlt0cmFrAAAAXHRraGQAAAADAAAAAAAAAAAAAAABAAAAAAAAB9AAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAABAAAAAQAAAAAAAkZWR0cwAAABxlbHN0AAAAAAAAAAEAAAfQAAAAAAABAAAAAAHTbWRpYQAAACBtZGhkAAAAAAAAAAAAAAAAAABAAAAAgABVxAAAAAAALWhkbHIAAAAAAAAAAHZpZGUAAAAAAAAAAAAAAABWaWRlb0hhbmRsZXIAAAABfm1pbmYAAAAUdm1oZAAAAAEAAAAAAAAAAAAAACRkaW5mAAAAHGRyZWYAAAAAAAAAAQAAAAx1cmwgAAAAAQAAAT5zdGJsAAAAvnN0c2QAAAAAAAAAAQAAAK5hdmMxAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAABAAEABIAAAASAAAAAAAAAABFUxhdmM2MC4zMS4xMDIgbGlieDI2NAAAAAAAAAAAAAAAGP//AAAANGF2Y0MBZAAK/+EAF2dkAAqs2V7ARAAAAwAEAAADAAg8SJZYAQAGaOvjxMhM/fj4AAAAABBwYXNwAAAAAQAAAAEAAAAUYnRydAAAAAAAAAtUAAALVAAAABhzdHRzAAAAAAAAAAEAAAACAABAAAAAABRzdHNzAAAAAAAAAAEAAAABAAAAHHN0c2MAAAAAAAAAAQAAAAEAAAACAAAAAQAAABxzdHN6AAAAAAAAAAAAAAACAAACyAAAAA0AAAAUc3RjbwAAAAAAAAABAAADYQAAAGJ1ZHRhAAAAWm1ldGEAAAAAAAAAIWhkbHIAAAAAAAAAAG1kaXJhcHBsAAAAAAAAAAAAAAAALWlsc3QAAAAlqXRvbwAAAB1kYXRhAAAAAQAAAABMYXZmNjAuMTYuMTAwAAAACGZyZWUAAALdbWRhdAAAAq8GBf//q9xF6b3m2Ui3lizYINkj7u94MjY0IC0gY29yZSAxNjQgcjMxMDggMzFlMTlmOSAtIEguMjY0L01QRUctNCBBVkMgY29kZWMgLSBDb3B5bGVmdCAyMDAzLTIwMjMgLSBodHRwOi8vd3d3LnZpZGVvbGFuLm9yZy94MjY0Lmh0bWwgLSBvcHRpb25zOiBjYWJhYz0xIHJlZj0zIGRlYmxvY2s9MTotMzotMyBhbmFseXNlPTB4MzoweDExMyBtZT1oZXggc3VibWU9NyBwc3k9MSBwc3lfcmQ9Mi4wMDowLjcwIG1peGVkX3JlZj0xIG1lX3JhbmdlPTE2IGNocm9tYV9tZT0xIHRyZWxsaXM9MSA4eDhkY3Q9MSBjcW09MCBkZWFkem9uZT0yMSwxMSBmYXN0X3Bza2lwPTEgY2hyb21hX3FwX29mZnNldD0tNCB0aHJlYWRzPTEgbG9va2FoZWFkX3RocmVhZHM9MSBzbGljZWRfdGhyZWFkcz0wIG5yPTAgZGVjaW1hdGU9MSBpbnRlcmxhY2VkPTAgYmx1cmF5X2NvbXBhdD0wIGNvbnN0cmFpbmVkX2ludHJhPTAgYmZyYW1lcz0zIGJfcHlyYW1pZD0yIGJfYWRhcHQ9MSBiX2JpYXM9MCBkaXJlY3Q9MSB3ZWlnaHRiPTEgb3Blbl9nb3A9MCB3ZWlnaHRwPTIga2V5aW50PTI1MCBrZXlpbnRfbWluPTEgc2NlbmVjdXQ9NDAgaW50cmFfcmVmcmVzaD0wIHJjX2xvb2thaGVhZD00MCByYz1jcmYgbWJ0cmVlPTEgY3JmPTIzLjAgcWNvbXA9MC42MCBxcG1pbj0wIHFwbWF4PTY5IHFwc3RlcD00IGlwX3JhdGlvPTEuNDAgYXE9MToxLjIwAIAAAAARZYiEABfOf/731LfMsu4HI4EAAAAJQZohbEF85/7w';
+    document.body.appendChild(nsVideo);
+  }
+  const p = nsVideo.play(); if (p && p.catch) p.catch(() => {});
 }
+async function lockScreen() {
+  if (S.settings.awake === false && !prayer && !V.on) return;
+  if (wakeLock && !(IOS && nsVideo && nsVideo.paused)) return;
+  try {
+    if (IOS) videoKeepAwake(); // iOS home-screen apps before 18.4 ignore Wake Lock: run both
+    if ('wakeLock' in navigator) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); return; }
+  } catch (e) { /* not allowed here: use the fallback */ }
+  videoKeepAwake();
+}
+// a tap is needed once (browsers only allow this after user interaction)
+['pointerdown', 'keydown'].forEach(t => document.addEventListener(t, () => { if (document.visibilityState === 'visible') lockScreen(); }, { passive: true }));
 async function enterPrayer() {
   if (!V.on) voiceStart();
   prayer = true; document.body.classList.add('pray'); closeMenu();
@@ -197,10 +218,10 @@ async function enterPrayer() {
 function exitPrayer() {
   prayer = false; document.body.classList.remove('pray');
   try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) { }
-  if (wakeLock && !V.on) wakeLock.release().catch(() => {}); paintBars(); setTimeout(() => fit(M.pages[page - 1].length), 300);
+  paintBars(); setTimeout(() => fit(M.pages[page - 1].length), 300);
 }
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') { if ((prayer || V.on) && !wakeLock) lockScreen(); const old = H && H.key + H.d; refreshDay(); if (old !== H.key + H.d) paintBars(); }
+  if (document.visibilityState === 'visible') { if (!wakeLock) lockScreen(); if (nsVideo && S.settings.awake !== false) nsVideo.play().catch(() => {}); const old = H && H.key + H.d; refreshDay(); if (old !== H.key + H.d) paintBars(); }
 });
 
 /* ---------- appearance ---------- */
@@ -256,6 +277,7 @@ function renderMenu() {
       '<label class="sw">إظهار التاريخ الهجري أعلى الشاشة <input type="checkbox" id="cbHijri"' + (s.hijri ? ' checked' : '') + '></label>' +
       '<h3>لون صفحة المصحف</h3><div class="seg" id="segTheme">' + THEMES.map(([k, n]) => '<button data-m="' + k + '" class="' + (s.theme === k ? 'on' : '') + '">' + n + '</button>').join('') + '</div>' +
       '<h3>لون النص</h3><div class="seg" id="segTone">' + tones().map((t, i) => '<button data-t="' + i + '" class="' + (s.tone === i ? 'on' : '') + '">' + t[0] + '</button>').join('') + '</div>' +
+      '<label class="sw">إبقاء الشاشة مضاءة أثناء القراءة <input type="checkbox" id="cbAwake"' + (s.awake !== false ? ' checked' : '') + '></label>' +
       '<label class="sw">إظهار مؤشر الكلمة الحالية (مع الصوت) <input type="checkbox" id="cbMarker"' + (s.marker ? ' checked' : '') + '></label>' +
             '<h3>السطوع</h3><input type="range" id="rgDim" min="0.45" max="1" step="0.05" value="' + s.dim + '">' +
       '<div class="sub">سطوع الشاشة نفسه يُضبط من إعدادات الجهاز؛ هذا الشريط يخفّض إضاءة الصفحة فقط.</div>' +
@@ -278,6 +300,7 @@ function wireMenu() {
   m.querySelectorAll('[data-a]').forEach(b => b.onclick = () => act(b.dataset.a));
   m.querySelectorAll('#jg button').forEach(b => b.onclick = () => { go(IX.juzPages[+b.dataset.j][0]); closeMenu(); });
   $('selSura').onchange = e => { const s = +e.target.value; if (s) { go(M.suras[s - 1][2]); closeMenu(); } };
+  $('cbAwake').onchange = e => { S.settings.awake = e.target.checked; save(); if (e.target.checked) lockScreen(); else { if (wakeLock && !prayer && !V.on) wakeLock.release().catch(() => {}); if (nsVideo && !prayer && !V.on) nsVideo.pause(); } };
   $('cbMarker').onchange = e => { S.settings.marker = e.target.checked; save(); paintCur(); };
   $('cbHijri').onchange = e => { S.settings.hijri = e.target.checked; save(); paintBars(); };
   m.querySelectorAll('#segTheme button').forEach(b => b.onclick = () => { S.settings.theme = b.dataset.m; S.settings.tone = 0; save(); applyLook(); renderMenu(); });
@@ -448,7 +471,6 @@ async function voiceStop() {
   try { if (m) await m.stop(); } catch (e) { }
   S.ev.push({ id: uid(), k: 've', d: todayIso(), hk: hk(), t: Date.now() }); save();
   vStatus('off', 'تشغيل الصوت'); paintCur(); paintBars(); dbg();
-  if (!prayer && wakeLock) wakeLock.release().catch(() => {});
 }
 if (location.hostname === 'localhost') window.__wird = { V, onVoiceEvent, go: p => go(p), get page() { return page; }, IX: () => IX };
 $('vBtn').onclick = e => { e.stopPropagation(); V.on ? voiceStop() : voiceStart(); };

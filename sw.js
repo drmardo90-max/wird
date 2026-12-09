@@ -1,0 +1,26 @@
+/* WIRD service worker: app shell precache + cache-first fonts */
+const VERSION = '1.2.0';
+const SHELL = 'wird-shell-' + VERSION;
+const FONTS = 'wird-fonts-v1';
+const UI = 'wird-ui-v1';
+const FILES = ['./', 'index.html', 'app.js', 'core.js', 'mushaf.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'voice.js'];
+self.addEventListener('install', e => { e.waitUntil(caches.open(SHELL).then(c => c.addAll(FILES))); });
+self.addEventListener('activate', e => {
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('wird-shell-') && k !== SHELL).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+});
+self.addEventListener('fetch', e => {
+  const u = new URL(e.request.url);
+  if (e.request.method !== 'GET') return;
+  if (u.hostname === 'cdn.jsdelivr.net' && u.pathname.includes('quran-qcf4')) { e.respondWith(cacheFirst(FONTS, e.request)); return; }
+  if (u.hostname === 'tilawa.dev') { e.respondWith(cacheFirst('wird-voice-v1', e.request)); return; }
+  if (u.hostname === 'fonts.googleapis.com' || u.hostname === 'fonts.gstatic.com') { e.respondWith(cacheFirst(UI, e.request)); return; }
+  if (u.origin === location.origin) {
+    // network-first for the page so updates arrive; cache fallback offline
+    if (e.request.mode === 'navigate') { e.respondWith(fetch(e.request).catch(() => caches.match('index.html'))); return; }
+    e.respondWith(caches.match(e.request, { ignoreSearch: true }).then(r => r || fetch(e.request)));
+  }
+});
+async function cacheFirst(name, req) {
+  const c = await caches.open(name); const hit = await c.match(req.url); if (hit) return hit;
+  const r = await fetch(req); if (r.ok || r.type === 'opaque') c.put(req.url, r.clone()); return r;
+}

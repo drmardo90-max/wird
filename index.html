@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#FFFFFF">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>وِرْد | WIRD</title>
+<meta name="claude:search" content="Black and gold Quran reader showing the full 604-page Madinah Mushaf in portrait, one page at a time. The reader turns pages by swipe or tap, follows a daily juz set by the Hijri date, and sees juz progress with quarter marks. Similar to a digital Mushaf or khatma tracker.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#FFFFFF;--gold:#B8892B;--gold2:#8A6416;--goldd:#DCC387;--ink:#3A2A0C;--mute:#8C7442;--line:#E8D9B0;
+  --ptext:#111111;--panel:#FBF6E9;--field:#FFFFFF;--menu:#FFFDF8;--track:#F3EAD3;--on:#FFFFFF;--hl:rgba(184,137,43,.18);--ovl:rgba(60,40,0,.25);
+  --ui:'Cairo',system-ui,sans-serif;--bold:0;--dim:1;
+}
+body.dark{--bg:#000;--gold:#C9A447;--gold2:#E9C976;--goldd:#7d6528;--ink:#F3E2B0;--mute:#a48f5c;--line:#3a2f15;--panel:#0c0a06;--field:#0f0c06;--menu:#050402;--track:#1a150a;--on:#0b0906;--hl:rgba(233,201,118,.22);--ovl:rgba(0,0,0,.6)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:700 18px/1.5 var(--ui);overflow:hidden;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
+button,select,input{font:inherit;color:inherit}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+/* top bar */
+#top{flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px;height:40px;padding:0 12px;color:var(--gold2);font-size:19px;font-weight:800}
+#top .mid{flex:1;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#top .side{min-width:30%;white-space:nowrap}
+#top .side.l{text-align:left;color:var(--mute);font-weight:700;font-size:16px;display:flex;align-items:center;justify-content:flex-end;gap:10px}
+#menuBtn{width:44px;height:40px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--gold2);font-size:22px;cursor:pointer;display:grid;place-items:center}
+/* stage */
+#stage{flex:1;min-height:0;position:relative;touch-action:none}
+.sheet{position:absolute;inset:0 3px;border:2px solid var(--gold);border-radius:6px;filter:brightness(var(--dim))}
+.sheet>.in{position:absolute;inset:2px;border:1px solid var(--goldd);border-radius:4px;overflow:hidden;display:flex;align-items:center;justify-content:center}
+#page{color:var(--ptext);direction:rtl;transition:opacity .12s ease;opacity:0;-webkit-text-stroke:calc(var(--bold)*.011em) currentColor;text-shadow:0 0 calc(var(--bold)*.02em) currentColor}
+#page.ready{opacity:1}
+.ln{display:flex;justify-content:space-between;align-items:center;white-space:nowrap}
+.ln.c{justify-content:center;gap:.22em}
+.ln.hdr{justify-content:center;border:1px solid var(--gold);border-radius:999px;background:linear-gradient(90deg,transparent,rgba(201,164,71,.16),transparent);margin:0 6%;color:var(--gold2)}
+.ln.bas{justify-content:center;color:var(--gold2)}
+.g{flex:none}
+.g.e,.g.q,.g.j{color:var(--gold)}
+#msg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--mute);font-size:18px;padding:20px}
+#msg:empty{display:none}
+/* bottom bar */
+#bot{flex:none;padding:0 12px 4px}
+.bar{position:relative;height:10px;margin:13px 6px 3px;border-radius:999px;background:var(--track);border:1px solid var(--line)}
+.bar .fill{position:absolute;top:0;bottom:0;right:0;border-radius:999px;background:linear-gradient(270deg,var(--gold),var(--gold2));transition:width .3s}
+.bar .tk{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--goldd);transform:translateX(50%)}
+.bar .mk{position:absolute;top:-6px;bottom:-6px;width:3px;background:var(--gold2);transform:translateX(50%);border-radius:2px}
+.bar .mk span{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font-size:12px;color:var(--gold2);line-height:1.2}
+.bar .mk[data-m="100"] span{left:auto;right:0;transform:none}
+.bar .mk.hit{background:var(--gold);box-shadow:0 0 5px var(--gold)}
+.nums{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:17px;color:var(--mute);padding:0 4px}
+.nums b{color:var(--gold2);font-weight:800}
+.vd{width:12px;height:12px;border-radius:50%;background:#b9ad92;display:inline-block;vertical-align:middle;margin-inline-end:6px}
+.vd.load{background:#e0a419;animation:pl 1s infinite}.vd.acq{background:#e0a419}.vd.lock{background:#2e9e4f}.vd.err{background:#c0392b}
+@keyframes pl{50%{opacity:.3}}
+#vBtn{min-height:34px;padding:0 10px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--gold2);font-weight:800;font-size:15px;cursor:pointer;display:flex;align-items:center}
+#vBtn.on{border-color:var(--gold)}
+body.pray #vBtn{border-color:transparent;background:none}
+.g.cur{background:var(--hl);border-radius:.12em;box-shadow:0 .06em 0 var(--gold)}
+#note{font-size:16px;color:var(--gold2);text-align:center;min-height:0}
+/* prayer mode */
+body.pray #menuBtn{display:none}
+body.pray #top{height:36px;font-size:17px}
+body.pray .nums{font-size:15px}
+/* sheet menu */
+#ov{position:fixed;inset:0;background:var(--ovl);display:none;z-index:20}
+#menu{position:fixed;top:0;bottom:0;left:0;width:min(560px,100%);background:var(--menu);border-right:2px solid var(--gold);z-index:21;transform:translateX(-102%);transition:transform .2s;overflow-y:auto;padding:16px 16px 40px;user-select:text}
+body.mopen #ov{display:block}body.mopen #menu{transform:none}
+.card{border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:14px;margin-bottom:14px}
+.card h2{margin:0 0 10px;font-size:21px;color:var(--gold2);font-weight:800}
+.card h3{margin:12px 0 6px;font-size:17px;color:var(--gold2)}
+.sub{color:var(--mute);font-size:16px;font-weight:600}
+.btn{min-height:50px;padding:0 16px;border-radius:12px;border:1px solid var(--gold);background:var(--field);color:var(--gold2);font-weight:800;font-size:18px;cursor:pointer}
+.btn.pri{background:linear-gradient(180deg,var(--gold2),var(--gold));color:var(--on)}
+.btn.sm{min-height:44px;font-size:16px;padding:0 12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row>.btn{flex:1}
+.big{font-size:30px;color:var(--gold2);font-weight:800;line-height:1.3}
+.warn{border:1px solid var(--gold2);color:var(--gold2);border-radius:12px;padding:10px;margin-top:10px;font-weight:700;background:rgba(201,164,71,.08)}
+.jg{display:grid;grid-template-columns:repeat(6,1fr);gap:7px}
+.jg button{min-height:50px;border-radius:10px;border:1px solid var(--line);background:var(--field);color:var(--ink);font-weight:800;font-size:18px;cursor:pointer;position:relative}
+.jg button.done{background:linear-gradient(180deg,var(--gold2),var(--gold));color:var(--on);border-color:var(--gold)}
+.jg button.today{outline:3px solid var(--gold2);outline-offset:1px}
+.jg button.miss{border-color:#7a3d2a;color:#d99a7e}
+select,input[type=number]{min-height:50px;width:100%;border:1px solid var(--line);border-radius:12px;background:var(--field);padding:0 10px;font-size:18px;font-weight:700}
+.lg{display:flex;gap:12px;flex-wrap:wrap;font-size:14px;color:var(--mute);margin-top:8px}
+.lg i{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:middle;margin-inline-end:4px;border:1px solid var(--line)}
+label.sw{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;font-size:18px}
+input[type=range]{width:100%;accent-color:var(--gold)}
+input[type=checkbox]{width:26px;height:26px;accent-color:var(--gold)}
+.seg{display:flex;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.seg button{flex:1;min-height:46px;border:0;background:var(--field);font-weight:800;cursor:pointer;font-size:16px}
+.seg button.on{background:var(--gold);color:var(--on)}
+.foot{text-align:center;color:var(--mute);font-size:14px;margin-top:10px}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--menu);border:1px solid var(--gold);color:var(--gold2);padding:10px 16px;border-radius:12px;font-size:17px;display:none;z-index:30}
+body.pray #toast{display:none!important}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="top">
+    <div class="side" id="tJuz"></div>
+    <div class="mid" id="tSura"></div>
+    <div class="side l"><span id="tHijri"></span><button id="menuBtn" aria-label="القائمة">☰</button></div>
+  </div>
+  <div id="stage"><div class="sheet"><div class="in"><div id="page"></div></div></div><div id="msg">جارٍ تحميل المصحف…</div></div>
+  <div id="bot">
+    <div class="bar" id="bar"><div class="fill" id="fill"></div></div>
+    <div class="nums">
+      <span>صفحة <b id="bPage"></b></span>
+      <span>قُرئ <b id="bRead"></b> من <b id="bTot"></b></span>
+      <span>متبقٍ <b id="bRem"></b></span>
+      <span><b id="bPct"></b></span>
+      <button id="vBtn" aria-label="المتابعة الصوتية"><i class="vd" id="vDot"></i><span id="vTxt">تشغيل الصوت</span></button>
+    </div>
+    <div id="note"></div>
+  </div>
+</div>
+<div id="ov"></div>
+<aside id="menu"></aside>
+<div id="toast"></div>
+<script src="core.js"></script>
+<script src="mushaf.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

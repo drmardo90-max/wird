@@ -1,7 +1,7 @@
 /* WIRD app (Phase 1): Mushaf reader, daily wird by Hijri date, progress, prayer mode, backup, offline. */
 (function () {
 'use strict';
-const VERSION = '1.3.4';
+const VERSION = '1.3.5';
 const FONT_BASE = (location.hostname === 'localhost' && new URLSearchParams(location.search).get('fb')) || 'https://cdn.jsdelivr.net/npm/quran-qcf4@1.1.0/fonts-woff2/';
 const FONT_CACHE = 'wird-fonts-v1';
 const KEY = 'wird_v1';
@@ -394,11 +394,12 @@ function onVoiceEvent(e) {
   let o = null, key = 0;
   for (const c of cands) { const k = IX.abs(c.word.surah, c.word.ayah) * 1000 + c.word.word; if (inWindow(k)) { o = c; key = k; break; } }
   if (!o) { V.streak = 0; vStatus('acq', 'خارج الصفحة'); return; }
-  if (e.state !== 'locked' && (o.confidence == null || o.confidence < 0.45)) { vStatus('acq', 'يستمع…'); return; }
+  // first fix must be a firm lock; once following, an 'ambiguous' event inside the window may continue it
+  if (e.state !== 'locked' && (!V.cur || o.confidence == null || o.confidence < 0.45)) { vStatus('acq', 'يستمع…'); return; }
   // confirmation: two consecutive events moving forward by a few words (or staying)
   if (V.cand && key >= V.cand && key - V.cand < 4000) V.streak++; else V.streak = 1;
   V.cand = key;
-  if (V.streak < 2 && V.cur) return;
+  if (V.streak < 2) return;
   vStatus('lock', 'يتابع');
   const p = IX.wordPage.get(key);
   if (p === page - 1) {                           // reciter is on the previous page

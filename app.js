@@ -1,7 +1,7 @@
 /* WIRD app (Phase 1): Mushaf reader, daily wird by Hijri date, progress, prayer mode, backup, offline. */
 (function () {
 'use strict';
-const VERSION = '1.3.0';
+const VERSION = '1.3.1';
 const FONT_BASE = (location.hostname === 'localhost' && new URLSearchParams(location.search).get('fb')) || 'https://cdn.jsdelivr.net/npm/quran-qcf4@1.1.0/fonts-woff2/';
 const FONT_CACHE = 'wird-fonts-v1';
 const KEY = 'wird_v1';
@@ -12,11 +12,11 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
 
 /* ---------- state ---------- */
-const DEF = { v: 1, page: 1, since: null, settings: { look: 2, theme: 'dark', hijri: true, tone: 0, bold: 0, dim: 1, marker: true }, ov: {}, ev: [] };
+const DEF = { v: 1, page: 1, since: null, settings: { look: 3, theme: 'dark', hijri: true, tone: 0, bold: 0, dim: 1, marker: true }, ov: {}, ev: [] };
 let S;
 try { S = Object.assign({}, DEF, JSON.parse(localStorage.getItem(KEY) || 'null') || {}); } catch (e) { S = Object.assign({}, DEF); }
 S.settings = Object.assign({}, DEF.settings, S.settings || {});
-if (S.settings.look !== 2) Object.assign(S.settings, { look: 2, theme: 'dark', tone: 0, bold: 0 }); // 1.3: Al-Hijr look by default
+if (S.settings.look !== 3) Object.assign(S.settings, { look: 3, theme: 'dark', tone: 0, bold: 0, dim: 1 }); // 1.3.1: reset to the Al-Hijr look
 S.ov = S.ov || {}; S.ev = S.ev || [];
 if (!S.since) S.since = WC.iso(new Date());
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('تعذّر الحفظ على الجهاز'); } };
@@ -90,7 +90,8 @@ async function render() {
   [p + 1, p - 1].filter(x => x >= 1 && x <= 604).forEach(x => pageFonts(x).forEach(i => loadFont(i).catch(() => {})));
 }
 function fit(nLines) {
-  const pg = $('page'), box = pg.parentElement, cs = getComputedStyle(box);
+  const pg = $('page'), box = pg.parentElement, cs = getComputedStyle(box), sheet = box.parentElement;
+  sheet.style.width = ''; sheet.style.left = '4px'; sheet.style.right = '4px';
   const BW = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
   const BH = box.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
   if (!BW || !BH) return;
@@ -105,7 +106,10 @@ function fit(nLines) {
   if (nLines < 15) fs = Math.min(fs, BH / (15 * 1.78) * 1.25);
   fs = Math.floor(fs * 100) / 100;
   pg.style.fontSize = fs + 'px';
-  pg.style.width = (mx * fs / 100 * 1.005) + 'px';
+  const tw = mx * fs / 100 * 1.005; pg.style.width = tw + 'px';
+  // landscape / wide screens: shrink the gold frame to the page instead of leaving empty margins
+  const full = sheet.parentElement.clientWidth - 8, want = tw + (box.clientWidth - BW) + 14;
+  if (want < full - 20) { sheet.style.width = want + 'px'; sheet.style.left = '0'; sheet.style.right = '0'; }
   nat.forEach(([r, w]) => { r.style.justifyContent = ''; r.classList.toggle('c', w < mx * 0.72); });
 }
 
@@ -139,7 +143,8 @@ function paintBars() {
   $('fill').style.width = (pr.frac * 100) + '%';
   bar.querySelectorAll('.mk').forEach(x => x.classList.toggle('hit', pr.frac * 100 >= +x.dataset.m - 0.01));
   let note = '';
-  if (!prayer && W.alert29) note = 'اليوم ٢٩: إن ثبت دخول الشهر الليلة فاقرأ الجزء الثلاثين أيضاً لإتمام الختمة.';
+  if (V.err && V.state === 'err') note = 'سبب تعذّر الصوت: ' + V.err;
+  else if (!prayer && W.alert29) note = 'اليوم ٢٩: إن ثبت دخول الشهر الليلة فاقرأ الجزء الثلاثين أيضاً لإتمام الختمة.';
   $('note').textContent = note;
 }
 
@@ -203,7 +208,7 @@ function applyLook() {
   const s = S.settings, r = document.documentElement.style;
   THEMES.forEach(([k]) => document.body.classList.toggle(k, s.theme === k));
   r.setProperty('--ptext', tones()[s.tone][1]);
-  const tc = document.querySelector('meta[name=theme-color]'); if (tc) tc.content = s.theme === 'light' ? '#FFFFFF' : '#090807'; r.setProperty('--bold', s.bold); r.setProperty('--dim', s.dim);
+  const tc = document.querySelector('meta[name=theme-color]'); if (tc) tc.content = s.theme === 'light' ? '#FFFFFF' : '#090807';  r.setProperty('--dim', s.dim);
 }
 
 /* ---------- menu ---------- */
@@ -252,8 +257,7 @@ function renderMenu() {
       '<h3>لون صفحة المصحف</h3><div class="seg" id="segTheme">' + THEMES.map(([k, n]) => '<button data-m="' + k + '" class="' + (s.theme === k ? 'on' : '') + '">' + n + '</button>').join('') + '</div>' +
       '<h3>لون النص</h3><div class="seg" id="segTone">' + tones().map((t, i) => '<button data-t="' + i + '" class="' + (s.tone === i ? 'on' : '') + '">' + t[0] + '</button>').join('') + '</div>' +
       '<label class="sw">إظهار مؤشر الكلمة الحالية (مع الصوت) <input type="checkbox" id="cbMarker"' + (s.marker ? ' checked' : '') + '></label>' +
-      '<h3>وضوح الخط (سماكة)</h3><input type="range" id="rgBold" min="0" max="3" step="1" value="' + s.bold + '">' +
-      '<h3>السطوع</h3><input type="range" id="rgDim" min="0.45" max="1" step="0.05" value="' + s.dim + '">' +
+            '<h3>السطوع</h3><input type="range" id="rgDim" min="0.45" max="1" step="0.05" value="' + s.dim + '">' +
       '<div class="sub">سطوع الشاشة نفسه يُضبط من إعدادات الجهاز؛ هذا الشريط يخفّض إضاءة الصفحة فقط.</div>' +
     '</div>' +
     '<div class="card"><h2>العمل دون إنترنت</h2><div class="sub" id="offSt">يحفظ خطوط المصحف كاملة على الجهاز (نحو ٣٦ م.ب، مرة واحدة).</div>' +
@@ -278,7 +282,6 @@ function wireMenu() {
   $('cbHijri').onchange = e => { S.settings.hijri = e.target.checked; save(); paintBars(); };
   m.querySelectorAll('#segTheme button').forEach(b => b.onclick = () => { S.settings.theme = b.dataset.m; S.settings.tone = 0; save(); applyLook(); renderMenu(); });
   m.querySelectorAll('#segTone button').forEach(b => b.onclick = () => { S.settings.tone = +b.dataset.t; save(); applyLook(); renderMenu(); });
-  $('rgBold').oninput = e => { S.settings.bold = +e.target.value; applyLook(); save(); };
   $('rgDim').oninput = e => { S.settings.dim = +e.target.value; applyLook(); save(); };
   $('fImp').onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(importData).catch(() => { $('impR').textContent = 'تعذّرت قراءة الملف.'; }); };
 }
@@ -340,6 +343,8 @@ let tt; function toast(t) { const el = $('toast'); el.textContent = t; el.style.
 
 /* ---------- service worker ---------- */
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!reloaded && !prayer && !V.on) { reloaded = true; location.reload(); } });
   navigator.serviceWorker.register('sw.js').then(reg => {
     reg.addEventListener('updatefound', () => { const w = reg.installing; w && w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) toast('يتوفر تحديث، سيُطبَّق عند فتح التطبيق القادم'); }); });
   }).catch(() => {});
@@ -394,7 +399,7 @@ function onVoiceEvent(e) {
 }
 function autoTurn() { V.lastTurn = Date.now(); go(page + 1, true); }
 async function voiceStart() {
-  if (V.on) return; V.on = true; vStatus('load', 'تحميل…');
+  if (V.on) return; V.on = true; V.err = ''; vStatus('load', 'تحميل…');
   let prepared = null;
   try {
     const mod = await loadVoiceMod();
@@ -411,6 +416,8 @@ async function voiceStart() {
     V.on = false; if (prepared && prepared.release) try { prepared.release(); } catch (x) { }
     const r = e && e.reason;
     vStatus('err', r === 'denied' ? 'الميكروفون مرفوض' : r === 'insecure-context' || r === 'unavailable' ? 'الميكروفون غير متاح هنا' : 'تعذّر تشغيل الصوت');
+    V.err = (e && (e.name || '') + ': ' + (e.message || e.reason || e)) || 'unknown'; console.error('voice', e);
+    $('note').textContent = 'سبب تعذّر الصوت: ' + V.err;
     if (!prayer) toast(r === 'denied' ? 'اسمح للتطبيق باستخدام الميكروفون من إعدادات المتصفح' : 'المتابعة الصوتية تحتاج فتح التطبيق من رابطه المستقل (وليس داخل Claude)، واتصالاً بالإنترنت أول مرة لتنزيل نموذج الصوت.');
   }
 }

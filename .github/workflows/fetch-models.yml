@@ -1,0 +1,30 @@
+name: Fetch Tilawa models
+# Mirrors the Tilawa v2 models (CC BY 4.0, tilawa.dev) into this repo so the app loads them from its own origin.
+on:
+  push:
+    paths: ['.github/workflows/fetch-models.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and verify
+        run: |
+          set -e
+          get () {
+            mkdir -p "tilawa/v2/models/$1/1"
+            curl -fsSL --retry 3 -o "tilawa/v2/models/$1/1/model.onnx" "https://tilawa.dev/v2/models/$1/1/model.onnx"
+            echo "$2  tilawa/v2/models/$1/1/model.onnx" | sha256sum -c -
+          }
+          get tilawa-v2-lite-c16-l128-int8 46a9eb19dd20174dd7236364202f98d6f35027c6aba9e1c550d4ad69f34557af
+          get tilawa-v2-full-c16-l128-int8 755f72bd74d7a1867823ad1a5849c04439454a0fbf571713a49168a01c157f8a
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add tilawa/v2/models
+          git diff --cached --quiet || git commit -m "Mirror Tilawa v2 models (CC BY 4.0, tilawa.dev)"
+          git push

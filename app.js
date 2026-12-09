@@ -1,7 +1,7 @@
 /* WIRD app (Phase 1): Mushaf reader, daily wird by Hijri date, progress, prayer mode, backup, offline. */
 (function () {
 'use strict';
-const VERSION = '1.3.3';
+const VERSION = '1.3.4';
 const FONT_BASE = (location.hostname === 'localhost' && new URLSearchParams(location.search).get('fb')) || 'https://cdn.jsdelivr.net/npm/quran-qcf4@1.1.0/fonts-woff2/';
 const FONT_CACHE = 'wird-fonts-v1';
 const KEY = 'wird_v1';
@@ -422,7 +422,7 @@ async function voiceStart() {
   try {
     const mod = await loadVoiceMod();
     if (!prepared) { try { prepared = mod.prepareMicrophone(); } catch (e) { prepared = null; } }
-    if (!V.tl) V.tl = await mod.createTilawa({ tier: 'auto', onProgress: p => { if (!p.fromCache && p.total > 2e6) vStatus('load', 'تحميل ' + ar(Math.round(p.fraction * 100)) + '٪'); V.info = 'تنزيل النموذج ' + ar(Math.round(p.fraction * 100)) + '٪'; dbg(); } });
+    if (!V.tl) V.tl = await mod.createTilawa({ tier: 'auto', assetBase: new URL('tilawa/v2/', location.href).href, onProgress: p => { if (!p.fromCache && p.total > 2e6) vStatus('load', 'تحميل ' + ar(Math.round(p.fraction * 100)) + '٪'); V.info = 'تنزيل النموذج ' + ar(Math.round(p.fraction * 100)) + '٪'; dbg(); } });
     if (!V.on) { if (prepared) prepared.release(); return; }
     V.sess = V.tl.startFreeRecitation({ minConfidence: 0.6 });
     V.sess.subscribe(onVoiceEvent);
@@ -439,7 +439,7 @@ async function voiceStart() {
     vStatus('err', r === 'denied' ? 'الميكروفون مرفوض' : r === 'insecure-context' || r === 'unavailable' ? 'الميكروفون غير متاح هنا' : 'تعذّر تشغيل الصوت');
     V.err = (e && (e.name || '') + ': ' + (e.message || e.reason || e)) || 'unknown'; console.error('voice', e);
     $('note').textContent = 'سبب تعذّر الصوت: ' + V.err; dbg();
-    if (!prayer) toast(r === 'denied' ? 'اسمح للتطبيق باستخدام الميكروفون من إعدادات المتصفح' : 'المتابعة الصوتية تحتاج فتح التطبيق من رابطه المستقل (وليس داخل Claude)، واتصالاً بالإنترنت أول مرة لتنزيل نموذج الصوت.');
+    if (!prayer) toast(r === 'denied' ? 'اسمح للتطبيق باستخدام الميكروفون من إعدادات المتصفح' : location.hostname.endsWith('claude.ai') || location.hostname.endsWith('claudeusercontent.com') ? 'المتابعة الصوتية لا تعمل داخل Claude؛ افتح رابط التطبيق المستقل.' : 'تعذّر تشغيل الصوت. تأكد من الاتصال بالإنترنت أول مرة لتنزيل نموذج الصوت.');
   }
 }
 async function voiceStop() {

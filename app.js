@@ -1,7 +1,7 @@
 /* WIRD app (Phase 1): Mushaf reader, daily wird by Hijri date, progress, prayer mode, backup, offline. */
 (function () {
 'use strict';
-const VERSION = '1.3.1';
+const VERSION = '1.3.2';
 const FONT_BASE = (location.hostname === 'localhost' && new URLSearchParams(location.search).get('fb')) || 'https://cdn.jsdelivr.net/npm/quran-qcf4@1.1.0/fonts-woff2/';
 const FONT_CACHE = 'wird-fonts-v1';
 const KEY = 'wird_v1';
@@ -356,7 +356,8 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
    confirmed; never turn during silence; undo a turn only if the reciter clearly continues on the previous page. */
 const V = { on: false, mod: null, tl: null, sess: null, mic: null, cur: 0, cand: 0, streak: 0, lastTurn: 0, prevPageStreak: 0, state: 'off' };
 let voiceMod = null;
-const loadVoiceMod = () => voiceMod || (voiceMod = import('./voice.js'));
+let voiceModReady = null;
+const loadVoiceMod = () => voiceMod || (voiceMod = import('./voice.js').then(m => (voiceModReady = m)));
 function vStatus(state, txt) {
   V.state = state; const d = $('vDot'); d.className = 'vd' + (state === 'off' ? '' : ' ' + state);
   $('vTxt').textContent = txt; $('vBtn').classList.toggle('on', V.on);
@@ -373,14 +374,28 @@ function inWindow(key) {
   if (a <= 7 && page > 2) return false;          // Al-Fatiha in every rak'ah: never moves the position
   return p >= page - 1 && p <= page + 1;         // local window: repetition on previous page, continuation on next
 }
+const ST_AR = { acquiring: 'يبحث', locked: 'مثبّت', ambiguous: 'غير متأكد', lost: 'فقد الموضع' };
+function dbg() {
+  const el = $('vdbg'); if (!el) return;
+  if (!V.on && !V.err) { el.textContent = ''; return; }
+  const h = V.heard ? M.suras[V.heard.surah - 1][0] + ' ' + ar(V.heard.ayah) + ':' + ar(V.heard.word) : '—';
+  el.textContent = 'الصوت: ' + (V.info || '…') + ' · المستوى ' + (V.level != null ? ar(Math.round(V.level)) + 'dB' : '—') +
+    ' · ' + (ST_AR[V.est] || '—') + ' · سمعتُ: ' + h + ' · ' + ar(V.n || 0);
+}
 function onVoiceEvent(e) {
+  if (e.type === 'capabilities') { V.info = (e.tier || '') + '/' + (e.backend || ''); dbg(); return; }
   if (e.type !== 'position') return;
-  if (e.state === 'lost' || e.state === 'acquiring') { if (V.on) vStatus('acq', 'يستمع…'); return; }
-  const o = e.observed && e.observed[0]; if (!o || !o.word) return;
-  if (e.state !== 'locked' || (o.confidence != null && o.confidence < 0.6)) { vStatus('acq', 'يستمع…'); return; }
-  const key = IX.abs(o.word.surah, o.word.ayah) * 1000 + o.word.word;
-  if (!inWindow(key)) { V.streak = 0; vStatus('acq', 'خارج الصفحة'); return; }
-  // confirmation: two consecutive locked events moving forward by a few words (or staying)
+  V.n = (V.n || 0) + 1; V.est = e.state;
+  const cands = (e.observed || []).filter(o => o && o.word);
+  if (cands[0]) V.heard = cands[0].word;
+  dbg();
+  if (e.state === 'lost' || !cands.length) { vStatus('acq', 'يستمع…'); return; }
+  // pick the best candidate inside the window around the open page (this also resolves repeated phrases)
+  let o = null, key = 0;
+  for (const c of cands) { const k = IX.abs(c.word.surah, c.word.ayah) * 1000 + c.word.word; if (inWindow(k)) { o = c; key = k; break; } }
+  if (!o) { V.streak = 0; vStatus('acq', 'خارج الصفحة'); return; }
+  if (e.state !== 'locked' && (o.confidence == null || o.confidence < 0.45)) { vStatus('acq', 'يستمع…'); return; }
+  // confirmation: two consecutive events moving forward by a few words (or staying)
   if (V.cand && key >= V.cand && key - V.cand < 4000) V.streak++; else V.streak = 1;
   V.cand = key;
   if (V.streak < 2 && V.cur) return;
@@ -401,15 +416,21 @@ function autoTurn() { V.lastTurn = Date.now(); go(page + 1, true); }
 async function voiceStart() {
   if (V.on) return; V.on = true; V.err = ''; vStatus('load', 'تحميل…');
   let prepared = null;
+  // iOS/Android: create the audio context inside the tap, before any await
+  if (voiceModReady) { try { prepared = voiceModReady.prepareMicrophone(); } catch (e) { prepared = null; } }
+  dbg();
   try {
     const mod = await loadVoiceMod();
-    try { prepared = mod.prepareMicrophone(); } catch (e) { prepared = null; }
-    if (!V.tl) V.tl = await mod.createTilawa({ tier: 'auto', onProgress: p => { if (!p.fromCache && p.total > 2e6) vStatus('load', 'تحميل ' + ar(Math.round(p.fraction * 100)) + '٪'); } });
+    if (!prepared) { try { prepared = mod.prepareMicrophone(); } catch (e) { prepared = null; } }
+    if (!V.tl) V.tl = await mod.createTilawa({ tier: 'auto', onProgress: p => { if (!p.fromCache && p.total > 2e6) vStatus('load', 'تحميل ' + ar(Math.round(p.fraction * 100)) + '٪'); V.info = 'تنزيل النموذج ' + ar(Math.round(p.fraction * 100)) + '٪'; dbg(); } });
     if (!V.on) { if (prepared) prepared.release(); return; }
     V.sess = V.tl.startFreeRecitation({ minConfidence: 0.6 });
     V.sess.subscribe(onVoiceEvent);
-    V.mic = await V.tl.listen(V.sess, prepared ? { prepared } : {});
-    V.cur = 0; V.cand = 0; V.streak = 0; vStatus('acq', 'يستمع…');
+    V.info = (V.tl.model && (V.tl.model.tier + '/' + V.tl.model.backend)) || V.info;
+    const lo = { onLevel: db => { V.level = db; if (!V._lt || Date.now() - V._lt > 400) { V._lt = Date.now(); dbg(); } } };
+    if (prepared) lo.prepared = prepared;
+    V.mic = await V.tl.listen(V.sess, lo);
+    V.cur = 0; V.cand = 0; V.streak = 0; V.n = 0; vStatus('acq', 'يستمع…'); dbg();
     lockScreen();
     S.ev.push({ id: uid(), k: 'vs', d: todayIso(), hk: hk(), t: Date.now() }); save();
   } catch (e) {
@@ -417,7 +438,7 @@ async function voiceStart() {
     const r = e && e.reason;
     vStatus('err', r === 'denied' ? 'الميكروفون مرفوض' : r === 'insecure-context' || r === 'unavailable' ? 'الميكروفون غير متاح هنا' : 'تعذّر تشغيل الصوت');
     V.err = (e && (e.name || '') + ': ' + (e.message || e.reason || e)) || 'unknown'; console.error('voice', e);
-    $('note').textContent = 'سبب تعذّر الصوت: ' + V.err;
+    $('note').textContent = 'سبب تعذّر الصوت: ' + V.err; dbg();
     if (!prayer) toast(r === 'denied' ? 'اسمح للتطبيق باستخدام الميكروفون من إعدادات المتصفح' : 'المتابعة الصوتية تحتاج فتح التطبيق من رابطه المستقل (وليس داخل Claude)، واتصالاً بالإنترنت أول مرة لتنزيل نموذج الصوت.');
   }
 }
@@ -425,7 +446,7 @@ async function voiceStop() {
   V.on = false; const m = V.mic; V.mic = null; V.sess = null; V.cur = 0;
   try { if (m) await m.stop(); } catch (e) { }
   S.ev.push({ id: uid(), k: 've', d: todayIso(), hk: hk(), t: Date.now() }); save();
-  vStatus('off', 'تشغيل الصوت'); paintCur(); paintBars();
+  vStatus('off', 'تشغيل الصوت'); paintCur(); paintBars(); dbg();
   if (!prayer && wakeLock) wakeLock.release().catch(() => {});
 }
 if (location.hostname === 'localhost') window.__wird = { V, onVoiceEvent, go: p => go(p), get page() { return page; }, IX: () => IX };

@@ -66,6 +66,8 @@ button,select,input{font:inherit;color:inherit}
 #vBtn.on{border-color:var(--gold)}
 body.pray #vBtn{border-color:transparent;background:none}
 .g.cur{background-color:var(--hl)}
+#vdbg{font-size:13px;color:var(--mute);text-align:center;direction:rtl;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#vdbg:empty{display:none}
 #note{font-size:16px;color:var(--gold2);text-align:center;min-height:0}
 /* prayer mode */
 body.pray #menuBtn{display:none}
@@ -123,6 +125,7 @@ body.pray #toast{display:none!important}
       <button id="vBtn" aria-label="المتابعة الصوتية"><i class="vd" id="vDot"></i><span id="vTxt">تشغيل الصوت</span></button>
     </div>
     <div id="note"></div>
+    <div id="vdbg"></div>
   </div>
 </div>
 <div id="ov"></div>

@@ -1,7 +1,7 @@
 /* WIRD app (Phase 1): Mushaf reader, daily wird by Hijri date, progress, prayer mode, backup, offline. */
 (function () {
 'use strict';
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
 const FONT_BASE = (location.hostname === 'localhost' && new URLSearchParams(location.search).get('fb')) || 'https://cdn.jsdelivr.net/npm/quran-qcf4@1.1.0/fonts-woff2/';
 const FONT_CACHE = 'wird-fonts-v1';
 const KEY = 'wird_v1';
@@ -12,18 +12,20 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
 
 /* ---------- state ---------- */
-const DEF = { v: 1, page: 1, since: null, settings: { theme: 'light', hijri: true, tone: 0, bold: 1, dim: 1, marker: true }, ov: {}, ev: [] };
+const DEF = { v: 1, page: 1, since: null, settings: { look: 2, theme: 'dark', hijri: true, tone: 0, bold: 0, dim: 1, marker: true }, ov: {}, ev: [] };
 let S;
 try { S = Object.assign({}, DEF, JSON.parse(localStorage.getItem(KEY) || 'null') || {}); } catch (e) { S = Object.assign({}, DEF); }
 S.settings = Object.assign({}, DEF.settings, S.settings || {});
+if (S.settings.look !== 2) Object.assign(S.settings, { look: 2, theme: 'dark', tone: 0, bold: 0 }); // 1.3: Al-Hijr look by default
 S.ov = S.ov || {}; S.ev = S.ev || [];
 if (!S.since) S.since = WC.iso(new Date());
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('تعذّر الحفظ على الجهاز'); } };
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
 let M, IX, page = S.page || 1, H, W, pageShownAt = Date.now(), prayer = false, wakeLock = null;
-const TONES = { light: [['أسود', '#111111'], ['بني داكن', '#2B1C0A'], ['كحلي', '#14213D']], dark: [['ذهبي فاتح', '#F3E2B0'], ['ذهبي ساطع', '#FFE7A0'], ['عاجي', '#FFF6E2']] };
-const tones = () => TONES[S.settings.theme === 'dark' ? 'dark' : 'light'];
+const TONES = { dark: [['عاجي فاتح', '#f3e7c7'], ['ذهبي', '#f0d27a'], ['أبيض', '#ffffff']], ivory: [['أسود', '#17120a'], ['بني داكن', '#2b1c0a'], ['كحلي', '#14213d']], light: [['أسود', '#111111'], ['بني داكن', '#2b1c0a'], ['كحلي', '#14213d']] };
+const THEMES = [['dark', 'أسود وذهبي'], ['ivory', 'عاجي (ورق المصحف)'], ['light', 'أبيض وذهبي']];
+const tones = () => TONES[TONES[S.settings.theme] ? S.settings.theme : 'dark'];
 
 /* ---------- day / hijri ---------- */
 const todayIso = () => WC.iso(new Date());
@@ -88,24 +90,23 @@ async function render() {
   [p + 1, p - 1].filter(x => x >= 1 && x <= 604).forEach(x => pageFonts(x).forEach(i => loadFont(i).catch(() => {})));
 }
 function fit(nLines) {
-  const pg = $('page'), box = pg.parentElement, BW = box.clientWidth * 0.985, BH = box.clientHeight * 0.99;
+  const pg = $('page'), box = pg.parentElement, cs = getComputedStyle(box);
+  const BW = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  const BH = box.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
   if (!BW || !BH) return;
   pg.style.fontSize = '100px'; pg.style.width = 'auto';
   const rows = [...pg.children]; let mx = 0; const nat = [];
   rows.forEach(r => { if (!r.dataset.l) return; r.style.justifyContent = 'flex-start'; let w = 0; for (const s of r.children) w += s.getBoundingClientRect().width; nat.push([r, w]); mx = Math.max(mx, w); });
   if (!mx) return;
-  const lines = Math.max(nLines, 15), RATIO = 1.62;
-  let fs = BW / mx * 100;                       // width-limited size
-  const fsH = BH / (lines * RATIO);             // height-limited size
-  if (fs > fsH) fs = fsH;
-  if (nLines < 15) fs = Math.min(fs, fsH * 1.0);
+  let fs = BW / mx * 100 * 0.995;                       // same rule as the Al-Hijr app: the longest line fills the width
+  const need = rows.reduce((h, r) => h + (r.dataset.l ? 1.78 : 1.8), 0);  // lines are 1.78em, headers 1.6em + margins
+  const tall = Math.max(need, nLines < 15 ? 0 : 15 * 1.78);
+  if (fs * tall > BH) fs = BH / tall;                   // shrink only if the screen is too short
+  if (nLines < 15) fs = Math.min(fs, BH / (15 * 1.78) * 1.25);
   fs = Math.floor(fs * 100) / 100;
   pg.style.fontSize = fs + 'px';
-  const lh = nLines < 15 ? fs * 1.9 : Math.min(BH / lines, fs * 2.1);
-  pg.style.width = (mx * fs / 100) + 'px';
-  rows.forEach(r => { r.style.height = lh + 'px'; r.style.lineHeight = lh + 'px'; });
-  rows.filter(r => !r.dataset.l).forEach(r => { r.style.height = (lh * 0.92) + 'px'; r.style.lineHeight = (lh * 0.92) + 'px'; });
-  nat.forEach(([r, w]) => { r.style.justifyContent = ''; r.classList.toggle('c', w < mx * 0.7); });
+  pg.style.width = (mx * fs / 100 * 1.005) + 'px';
+  nat.forEach(([r, w]) => { r.style.justifyContent = ''; r.classList.toggle('c', w < mx * 0.72); });
 }
 
 /* ---------- bars ---------- */
@@ -200,9 +201,9 @@ document.addEventListener('visibilitychange', () => {
 /* ---------- appearance ---------- */
 function applyLook() {
   const s = S.settings, r = document.documentElement.style;
-  document.body.classList.toggle('dark', s.theme === 'dark');
+  THEMES.forEach(([k]) => document.body.classList.toggle(k, s.theme === k));
   r.setProperty('--ptext', tones()[s.tone][1]);
-  const tc = document.querySelector('meta[name=theme-color]'); if (tc) tc.content = s.theme === 'dark' ? '#000000' : '#FFFFFF'; r.setProperty('--bold', s.bold); r.setProperty('--dim', s.dim);
+  const tc = document.querySelector('meta[name=theme-color]'); if (tc) tc.content = s.theme === 'light' ? '#FFFFFF' : '#090807'; r.setProperty('--bold', s.bold); r.setProperty('--dim', s.dim);
 }
 
 /* ---------- menu ---------- */
@@ -248,7 +249,7 @@ function renderMenu() {
     '</div>' +
     '<div class="card"><h2>العرض</h2>' +
       '<label class="sw">إظهار التاريخ الهجري أعلى الشاشة <input type="checkbox" id="cbHijri"' + (s.hijri ? ' checked' : '') + '></label>' +
-      '<h3>المظهر</h3><div class="seg" id="segTheme"><button data-m="light" class="' + (s.theme !== 'dark' ? 'on' : '') + '">أبيض وذهبي</button><button data-m="dark" class="' + (s.theme === 'dark' ? 'on' : '') + '">أسود وذهبي</button></div>' +
+      '<h3>لون صفحة المصحف</h3><div class="seg" id="segTheme">' + THEMES.map(([k, n]) => '<button data-m="' + k + '" class="' + (s.theme === k ? 'on' : '') + '">' + n + '</button>').join('') + '</div>' +
       '<h3>لون النص</h3><div class="seg" id="segTone">' + tones().map((t, i) => '<button data-t="' + i + '" class="' + (s.tone === i ? 'on' : '') + '">' + t[0] + '</button>').join('') + '</div>' +
       '<label class="sw">إظهار مؤشر الكلمة الحالية (مع الصوت) <input type="checkbox" id="cbMarker"' + (s.marker ? ' checked' : '') + '></label>' +
       '<h3>وضوح الخط (سماكة)</h3><input type="range" id="rgBold" min="0" max="3" step="1" value="' + s.bold + '">' +

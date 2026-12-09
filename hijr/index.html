@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>حفظ القرآن: سورة الحجر</title>
+<meta name="claude:search" content="A personal Quran memorisation (hifz) app in Arabic showing the real Madinah Mushaf page layout for Surah Al-Hijr, line by line as printed. The reader picks a verse range, sets how many times the reciter repeats each verse and the whole passage, with a pause to repeat after him, hides the passage or the whole page to recite from memory, marks mistakes on words, and follows a daily target with spaced revision. Green and gold mushaf page with a player bar.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=Tajawal:wght@400;500;700&family=Almarai:wght@400;700&family=Cairo:wght@400;500;600;700;800&family=Noto+Kufi+Arabic:wght@400;500;700&family=Noto+Naskh+Arabic:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, devotional, exact; a hafiz's own mushaf with a teacher's pencil marks.
+   IDEA: the printed Madinah Mushaf page, 15 lines, every word where the print puts it.
+   PICTURE: the page itself, full width, framed in gold; the player rests under it.
+   COLOUR and TYPE: mushaf paper, Madinah green, gold ornament; QCF4 page glyphs for Quran, IBM Plex Sans Arabic for controls.
+   LAYOUT: one column, phone first: page nav, page, hide tools, player; plan in its own view. */
+:root{color-scheme:dark;
+--bg:#090807;--paper:#15120d;--ink:#f4ead2;--mute:#c9b88f;--green:#d9b44a;--gold:#d9b44a;--gold2:#f0d27a;
+--line:#3d331f;--weak:#e8735c;--rev:#b39a5a;--mem:#d9b44a;--new:#2c271d;--mask:#3a3120;
+--hl:#4d3c10;--sel:#33291a;--page:#0f0d09;--ptext:#f3e7c7}
+:root.ivory{--page:#fbf4e1;--ptext:#17120a;--mask:#e8dcbc;--hl:#f3dc93;--sel:#efe4c4}
+*{box-sizing:border-box;min-width:0}
+:root{--ui:"Cairo"}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 18px/1.6 var(--ui),system-ui,sans-serif;overflow-x:clip}
+button,select,input{font:inherit;color:inherit}
+.wrap{max-width:620px;margin:0 auto;padding:10px max(3vw,10px) 40px}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+h1{font-size:28px;margin:0;color:var(--gold);font-weight:800;letter-spacing:0}
+.sync{font-size:14px;color:var(--mute)}
+.top{display:flex;gap:6px}
+.btn{min-height:46px;padding:0 15px;border-radius:12px;border:1px solid var(--line);background:var(--paper);cursor:pointer;font-weight:700;font-size:17px}
+.btn.pri{background:linear-gradient(180deg,var(--gold2),var(--gold));border-color:var(--gold);color:#0b0906;font-weight:800}
+.btn.ok{background:var(--gold);border-color:var(--gold);color:#0b0906;font-weight:800}
+.btn.bad{background:var(--weak);border-color:var(--weak);color:#0b0906;font-weight:800}
+.btn[data-uif][aria-pressed=true]{border:2px solid var(--gold)}
+.btn.sm{min-height:42px;padding:0 12px;font-size:16px}
+.btn:disabled{opacity:.45}
+.btn:focus-visible,.seg button:focus-visible,select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.pnav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0 6px;font-size:16px;color:var(--mute)}
+.pnav b{color:var(--ink)}
+.today{font-size:15px;color:var(--mute);text-align:center;margin-bottom:6px}
+.prog{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:8px 0}
+.prog .nums{display:flex;justify-content:space-between;gap:8px;font-size:18px;font-weight:700}
+.prog .nums b{font-size:30px;color:var(--gold2)}
+.prog .bar{margin:8px 0 4px}
+.btn.done.undo{background:var(--paper)!important;color:var(--gold2)!important;border-color:var(--gold)}
+.btn.done{background:linear-gradient(180deg,var(--gold2),var(--gold))!important;color:#0b0906!important;font-weight:800;width:100%;min-height:56px;font-size:19px;margin-top:10px;background:var(--mem);border-color:var(--mem);color:var(--paper)}
+.sheet{background:var(--page);color:var(--ptext);border:2px solid var(--gold);border-radius:6px;padding:3px;box-shadow:0 6px 24px rgb(0 0 0/.12)}
+.sheet>.in{border:1px solid var(--gold);border-radius:3px;padding:3.5% 3% 2%;position:relative;touch-action:pan-y}
+.page{visibility:hidden}.page.ready{visibility:visible}
+.ln{display:flex;justify-content:space-between;align-items:center;white-space:nowrap;line-height:1.78;height:1.78em}
+.ln.c{justify-content:center;gap:.25em}
+.ln.hdr{justify-content:center;border:1px solid var(--gold);border-radius:999px;background:linear-gradient(90deg,transparent,var(--hl),transparent);margin:.1em 4%;height:1.6em;line-height:1.6;color:var(--green)}
+.ln.bas{justify-content:center;color:var(--green)}
+.g{flex:none;cursor:pointer;border-radius:.12em;padding:0 .015em;position:relative}
+.g.o{opacity:.35;cursor:default}
+.g.h{color:transparent!important;background:linear-gradient(var(--mask),var(--mask)) center/100% 56% no-repeat}
+.g.cur{background-color:var(--hl)}
+.g.h.cur{background:linear-gradient(var(--hl),var(--hl)) center/100% 56% no-repeat}
+.g.sel{background-color:var(--sel)}
+.g.mk{color:var(--weak);text-decoration:underline wavy var(--weak) .04em;text-underline-offset:.15em}
+.g.e{color:var(--gold)}
+.pgno{text-align:center;font-size:15px;color:var(--mute);margin-top:4px}
+.load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-size:14px}
+.tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;margin:10px 0}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--paper)}
+.seg button{min-height:44px;padding:0 12px;border:0;background:none;cursor:pointer;font-size:16px;font-weight:700}
+.seg button[aria-pressed=true]{background:var(--gold);color:#0b0906}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:10px}
+.player .rng{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:6px 8px;align-items:center}
+.player .opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.player label{font-size:15px;font-weight:600;color:var(--mute);display:flex;flex-direction:column;gap:3px}
+select{min-height:46px;font-size:17px;font-weight:600;border:1px solid var(--line);border-radius:10px;background:var(--paper);padding:0 8px;width:100%}
+.pre{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.play{display:flex;gap:8px;align-items:center;margin-top:12px}
+.play .btn.pri{flex:1;min-height:56px;font-size:20px}
+#loopB[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:var(--paper)}
+.stat{font-size:16px;color:var(--mute);margin-top:6px;min-height:1.5em}
+.act{position:fixed;inset:auto 0 0 0;background:var(--paper);border-top:2px solid var(--gold);padding:14px max(4vw,14px) calc(14px + env(safe-area-inset-bottom));z-index:8;display:none;box-shadow:0 -6px 24px rgb(0 0 0/.15)}
+.act.on{display:block}.act .row{display:flex;flex-wrap:wrap;gap:8px;max-width:620px;margin:0 auto}
+.act h3{max-width:620px;margin:0 auto 10px;font-size:18px;color:var(--gold2)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.gl{width:100%;font-size:15px;color:var(--mute);margin-top:4px}
+.g4{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%}
+.glist{display:flex;flex-direction:column;gap:6px;width:100%;max-height:46vh;overflow:auto}
+.grow{display:grid;grid-template-columns:2.2em repeat(4,minmax(0,1fr));gap:4px;align-items:center}
+.grow b{color:var(--gold2);text-align:center;font-size:18px}
+.gb{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--paper);font-size:13px;font-weight:700;padding:2px;line-height:1.2;cursor:pointer}
+.gb.on.ok{background:var(--gold);color:#0b0906;border-color:var(--gold)}.gb.on.bad{background:var(--weak);color:#0b0906;border-color:var(--weak)}
+.act{max-height:88vh;overflow:auto}
+.bigs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.bs{border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center;display:flex;flex-direction:column;gap:2px}
+.bs b{font-size:28px;color:var(--gold2);line-height:1.2}.bs span{font-size:14px;color:var(--mute)}
+details.why{margin-top:6px;font-size:13px;color:var(--mute);text-align:start}details.why summary{cursor:pointer;color:var(--gold);font-weight:700;list-style:none}details.why p{margin:4px 0 0;line-height:1.6}
+.fc{display:flex;flex-direction:column;gap:6px}.fr{display:grid;grid-template-columns:5em 1fr 2.2em;align-items:center;gap:8px;font-size:15px}
+.fr i{display:block;height:14px;border-radius:7px;background:var(--gold);min-width:2px}.fr i.over{background:var(--weak)}.fr b{text-align:center}
+.ch{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:3px;align-items:end;height:130px;margin:6px 0}
+.cc{display:flex;flex-direction:column;align-items:center;height:100%;gap:2px}.cc span{font-size:11px;color:var(--mute)}
+.cb{flex:1;width:100%;display:flex;align-items:flex-end;justify-content:center;gap:1px}.cb i{width:45%;border-radius:3px 3px 0 0;min-height:1px}.cb i.n{background:var(--mem)}.cb i.r{background:var(--rev)}
+.tbar{border:2px solid var(--gold)}.tbar h2{font-size:19px;margin:0 0 4px}
+.warn{border:1px solid var(--weak);color:var(--weak);border-radius:12px;padding:8px 10px;margin:8px 0;font-weight:700}
+table.lg{width:100%;border-collapse:collapse;font-size:15px}table.lg th,table.lg td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:center}table.lg th{color:var(--mute);font-weight:600}table.lg small{font-size:11px;color:var(--mute)}
+.card h3{font-size:17px;color:var(--gold2);margin:12px 0 6px}
+textarea{width:100%;min-height:110px;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px;font:14px/1.4 monospace;direction:ltr}
+.chip{min-width:44px;min-height:42px;border-radius:10px;border:1px solid var(--line);background:var(--paper);font-weight:700;cursor:pointer}
+.chip.bad{background:var(--weak);color:#fff;border-color:var(--weak)}
+.s-new{background:var(--new);color:var(--ink)}.s-rev{background:var(--rev);color:#0b0906}.s-mem{background:var(--mem);color:#0b0906}.s-weak{background:var(--weak);color:#0b0906}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.stats div{text-align:center;border:1px solid var(--line);border-radius:12px;padding:8px 4px}
+.stats b{display:block;font-size:28px}.stats span{font-size:14px;color:var(--mute)}
+.bar{display:flex;height:9px;border-radius:5px;overflow:hidden;background:var(--new);margin:10px 0}
+h2{font-size:22px;margin:0 0 10px;color:var(--gold2)}
+.sub{font-size:16px;color:var(--mute)}
+.runs{display:flex;flex-direction:column;gap:8px}
+.run{display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+label.f{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+label.f select{width:auto}
+.legend{display:flex;flex-wrap:wrap;gap:10px;font-size:14px;color:var(--mute);margin-top:6px}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-inline-end:4px;vertical-align:-1px}
+.src{font-size:13px;color:var(--mute);margin-top:16px;line-height:1.5}
+.dlg{position:fixed;inset:0;background:rgb(0 0 0/.45);display:none;place-items:center;padding:16px;z-index:9}
+.dlg.on{display:grid}
+[hidden]{display:none!important}
+@media(max-width:600px){.player .rng{grid-template-columns:auto 1fr auto 1fr}.seg button{padding:0 9px;font-size:15px}}
+@media(prefers-reduced-motion:no-preference){.g{transition:background-color .25s}}
+</style>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#090807">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="الحِجر">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}</script>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div><h1>سورة الحجر</h1><div class="sync" id="sync">يتم التحميل…</div></div>
+  <div class="top"><button class="btn pri" id="vM" aria-pressed="true">المصحف</button><button class="btn" id="vP" aria-pressed="false">خطتي</button><button class="btn" id="vS" aria-pressed="false">إحصاءاتي</button></div>
+</header>
+
+<section id="mus">
+  <div class="pnav">
+    <button class="btn sm" id="pPrev" aria-label="الصفحة السابقة">→ السابقة</button>
+    <span><b id="pLbl"></b></span>
+    <button class="btn sm" id="pNext" aria-label="الصفحة التالية">التالية ←</button>
+  </div>
+  <div class="prog" id="prog"></div>
+  <div class="today" id="todayLine"></div>
+  <div class="card tbar" id="tbar" hidden></div>
+  <div class="sheet"><div class="in" id="pin"><div class="page" id="page"></div><div class="load" id="load">جاري تحميل خط مصحف المدينة…</div></div></div>
+  <div class="pgno" id="pgno"></div>
+
+  <div class="tools">
+    <div class="seg" role="group" aria-label="الإخفاء">
+      <button data-hide="none" aria-pressed="true">إظهار</button>
+      <button data-hide="range" aria-pressed="false">إخفاء المقطع</button>
+      <button data-hide="page" aria-pressed="false">إخفاء الصفحة</button>
+    </div>
+    <div class="seg" role="group" aria-label="مساعدة"><button id="cue" aria-pressed="false">أول كلمة بالسطر</button><button id="nextW">كشف التالي</button></div>
+  </div>
+
+  <div class="card player">
+    <div class="rng">
+      <span class="sub">من آية</span><select id="rFrom"></select>
+      <span class="sub">إلى آية</span><select id="rTo"></select>
+    </div>
+    <div class="pre"><button class="btn sm" data-pre="ward">ورد اليوم</button><button class="btn sm" data-pre="page">هذه الصفحة</button><button class="btn sm" data-pre="surah">السورة كاملة</button><button class="btn sm" id="grade">قيّم تسميعي</button><button class="btn sm" id="testB">اختبر نفسي</button></div>
+    <button class="btn done" id="doneR">✓ تم حفظ هذا المقطع</button>
+    <div class="opts">
+      <label>تكرار كل آية<select id="oRep"></select></label>
+      <label>الحفظ التراكمي<select id="oCum"><option value="0">متوقف</option><option value="all">ربط من بداية المقطع</option><option value="3">ربط آخر ٣ آيات</option></select></label>
+      <label>تكرار الربط (في التراكمي)<select id="oLrep"></select></label>
+      <label>عدد دورات المقطع (عند إيقاف التكرار المستمر)<select id="oLoop"></select></label>
+      <label>مهلة للترديد بعد كل آية<select id="oGap"><option value="0">بدون</option><option value="2">ثانيتان</option><option value="4">٤ ثوانٍ</option><option value="8">٨ ثوانٍ</option><option value="-1">بقدر مدة الآية</option></select></label>
+      <label>سرعة التلاوة<select id="oSpd"><option value="0.75">٠٫٧٥</option><option value="0.9">٠٫٩</option><option value="1">عادية</option><option value="1.15">١٫١٥</option><option value="1.3">١٫٣</option></select></label>
+    </div>
+    <div class="play"><button class="btn pri" id="play">▶ تشغيل</button><button class="btn" id="loopB" aria-pressed="true">🔁 تكرار مستمر: يعمل</button><button class="btn" id="stop" disabled>إيقاف</button></div>
+    <div class="stat" id="pstat">المس أي آية في الصفحة لتختارها.</div>
+  </div>
+</section>
+
+<section id="plan" hidden></section>
+<section id="stats" hidden></section>
+<p class="src">رسم المصحف: خط مصحف المدينة النبوية ١٤٤١هـ (QCF4) بخط عثمان طه، مجمع الملك فهد لطباعة المصحف الشريف، بتخطيط الصفحات والأسطر كما في المطبوع. التحقق: نص مجمع الملك فهد (حفص، الإصدار ١٨). التلاوة: محمد صديق المنشاوي، مرتل. <b>الإصدار ٣٫١ (تطبيق)</b></p>
+</div>
+
+<div class="act" id="act"><h3 id="actT"></h3><div class="row" id="actB"></div></div>
+<div class="dlg" id="dlg"><div class="card" style="max-width:380px"><p id="dlgT"></p><div class="chips"><button class="btn bad" id="dlgY">نعم، امسح</button><button class="btn" id="dlgN">إلغاء</button></div></div></div>
+<audio id="au" preload="auto"></audio>
+<script id="md" type="application/json">{"fonts":["QCF4_QBSML","QCF4_Hafs_01","QCF4_Hafs_20","QCF4_Hafs_21"],"pages":{"262":[[{"c":"","f":0,"k":"h","s":15}],[{"c":"","f":1,"k":"b","s":15}],[{"c":"","f":2,"k":"w","s":15,"v":1,"p":1},{"c":"","f":2,"k":"w","s":15,"v":1,"p":2},{"c":"","f":2,"k":"w","s":15,"v":1,"p":3},{"c":"","f":2,"k":"w","s":15,"v":1,"p":4},{"c":"","f":2,"k":"w","s":15,"v":1,"p":5},{"c":"","f":2,"k":"w","s":15,"v":1,"p":6},{"c":"","f":2,"k":"e","s":15,"v":1,"p":7},{"c":"","f":2,"k":"w","s":15,"v":2,"p":1},{"c":"","f":2,"k":"w","s":15,"v":2,"p":2}],[{"c":"","f":2,"k":"w","s":15,"v":2,"p":3},{"c":"","f":2,"k":"w","s":15,"v":2,"p":4},{"c":"","f":2,"k":"w","s":15,"v":2,"p":5},{"c":"","f":2,"k":"w","s":15,"v":2,"p":6},{"c":"","f":2,"k":"w","s":15,"v":2,"p":7},{"c":"","f":2,"k":"e","s":15,"v":2,"p":8},{"c":"","f":2,"k":"w","s":15,"v":3,"p":1},{"c":"","f":2,"k":"w","s":15,"v":3,"p":2}],[{"c":"","f":2,"k":"w","s":15,"v":3,"p":3},{"c":"","f":2,"k":"w","s":15,"v":3,"p":4},{"c":"","f":2,"k":"w","s":15,"v":3,"p":5},{"c":"","f":2,"k":"w","s":15,"v":3,"p":6},{"c":"","f":2,"k":"w","s":15,"v":3,"p":7},{"c":"","f":2,"k":"e","s":15,"v":3,"p":8},{"c":"","f":2,"k":"w","s":15,"v":4,"p":1},{"c":"","f":2,"k":"w","s":15,"v":4,"p":2}],[{"c":"","f":2,"k":"w","s":15,"v":4,"p":3},{"c":"","f":2,"k":"w","s":15,"v":4,"p":4},{"c":"","f":2,"k":"w","s":15,"v":4,"p":5},{"c":"","f":2,"k":"w","s":15,"v":4,"p":6},{"c":"","f":2,"k":"w","s":15,"v":4,"p":7},{"c":"","f":2,"k":"w","s":15,"v":4,"p":8},{"c":"","f":2,"k":"e","s":15,"v":4,"p":9},{"c":"","f":2,"k":"w","s":15,"v":5,"p":1},{"c":"","f":2,"k":"w","s":15,"v":5,"p":2},{"c":"","f":2,"k":"w","s":15,"v":5,"p":3},{"c":"","f":2,"k":"w","s":15,"v":5,"p":4}],[{"c":"","f":2,"k":"w","s":15,"v":5,"p":5},{"c":"","f":2,"k":"w","s":15,"v":5,"p":6},{"c":"","f":2,"k":"w","s":15,"v":5,"p":7},{"c":"","f":2,"k":"e","s":15,"v":5,"p":8},{"c":"","f":2,"k":"w","s":15,"v":6,"p":1},{"c":"","f":2,"k":"w","s":15,"v":6,"p":2},{"c":"","f":2,"k":"w","s":15,"v":6,"p":3},{"c":"","f":2,"k":"w","s":15,"v":6,"p":4},{"c":"","f":2,"k":"w","s":15,"v":6,"p":5}],[{"c":"","f":2,"k":"w","s":15,"v":6,"p":6},{"c":"","f":2,"k":"w","s":15,"v":6,"p":7},{"c":"","f":2,"k":"w","s":15,"v":6,"p":8},{"c":"","f":2,"k":"e","s":15,"v":6,"p":9},{"c":"","f":2,"k":"w","s":15,"v":7,"p":1},{"c":"","f":2,"k":"w","s":15,"v":7,"p":2},{"c":"","f":2,"k":"w","s":15,"v":7,"p":3},{"c":"","f":2,"k":"w","s":15,"v":7,"p":4},{"c":"","f":2,"k":"w","s":15,"v":7,"p":5},{"c":"","f":2,"k":"w","s":15,"v":7,"p":6}],[{"c":"","f":2,"k":"w","s":15,"v":7,"p":7},{"c":"","f":2,"k":"w","s":15,"v":7,"p":8},{"c":"","f":2,"k":"e","s":15,"v":7,"p":9},{"c":"","f":2,"k":"w","s":15,"v":8,"p":1},{"c":"","f":2,"k":"w","s":15,"v":8,"p":2},{"c":"","f":2,"k":"w","s":15,"v":8,"p":3},{"c":"","f":2,"k":"w","s":15,"v":8,"p":4},{"c":"","f":2,"k":"w","s":15,"v":8,"p":5},{"c":"","f":2,"k":"w","s":15,"v":8,"p":6},{"c":"","f":2,"k":"w","s":15,"v":8,"p":7}],[{"c":"","f":2,"k":"w","s":15,"v":8,"p":8},{"c":"","f":2,"k":"w","s":15,"v":8,"p":9},{"c":"","f":2,"k":"e","s":15,"v":8,"p":10},{"c":"","f":2,"k":"w","s":15,"v":9,"p":1},{"c":"","f":2,"k":"w","s":15,"v":9,"p":2},{"c":"","f":2,"k":"w","s":15,"v":9,"p":3},{"c":"","f":2,"k":"w","s":15,"v":9,"p":4},{"c":"","f":2,"k":"w","s":15,"v":9,"p":5},{"c":"","f":2,"k":"w","s":15,"v":9,"p":6},{"c":"","f":2,"k":"w","s":15,"v":9,"p":7},{"c":"","f":2,"k":"e","s":15,"v":9,"p":8}],[{"c":"","f":2,"k":"w","s":15,"v":10,"p":1},{"c":"","f":2,"k":"w","s":15,"v":10,"p":2},{"c":"","f":2,"k":"w","s":15,"v":10,"p":3},{"c":"","f":2,"k":"w","s":15,"v":10,"p":4},{"c":"","f":2,"k":"w","s":15,"v":10,"p":5},{"c":"","f":2,"k":"w","s":15,"v":10,"p":6},{"c":"","f":2,"k":"w","s":15,"v":10,"p":7},{"c":"","f":2,"k":"e","s":15,"v":10,"p":8},{"c":"","f":2,"k":"w","s":15,"v":11,"p":1},{"c":"","f":2,"k":"w","s":15,"v":11,"p":2}],[{"c":"","f":2,"k":"w","s":15,"v":11,"p":3},{"c":"","f":2,"k":"w","s":15,"v":11,"p":4},{"c":"","f":2,"k":"w","s":15,"v":11,"p":5},{"c":"","f":2,"k":"w","s":15,"v":11,"p":6},{"c":"","f":2,"k":"w","s":15,"v":11,"p":7},{"c":"","f":2,"k":"w","s":15,"v":11,"p":8},{"c":"","f":2,"k":"e","s":15,"v":11,"p":9},{"c":"","f":2,"k":"w","s":15,"v":12,"p":1},{"c":"","f":2,"k":"w","s":15,"v":12,"p":2}],[{"c":"","f":2,"k":"w","s":15,"v":12,"p":3},{"c":"","f":2,"k":"w","s":15,"v":12,"p":4},{"c":"","f":2,"k":"w","s":15,"v":12,"p":5},{"c":"","f":2,"k":"e","s":15,"v":12,"p":6},{"c":"","f":2,"k":"w","s":15,"v":13,"p":1},{"c":"","f":2,"k":"w","s":15,"v":13,"p":2},{"c":"","f":2,"k":"w","s":15,"v":13,"p":3},{"c":"","f":2,"k":"w","s":15,"v":13,"p":4},{"c":"","f":2,"k":"w","s":15,"v":13,"p":5},{"c":"","f":2,"k":"w","s":15,"v":13,"p":6},{"c":"","f":2,"k":"w","s":15,"v":13,"p":7},{"c":"","f":2,"k":"e","s":15,"v":13,"p":8}],[{"c":"","f":2,"k":"w","s":15,"v":14,"p":1},{"c":"","f":2,"k":"w","s":15,"v":14,"p":2},{"c":"","f":2,"k":"w","s":15,"v":14,"p":3},{"c":"","f":2,"k":"w","s":15,"v":14,"p":4},{"c":"","f":2,"k":"w","s":15,"v":14,"p":5},{"c":"","f":2,"k":"w","s":15,"v":14,"p":6},{"c":"","f":2,"k":"w","s":15,"v":14,"p":7},{"c":"","f":2,"k":"w","s":15,"v":14,"p":8},{"c":"","f":2,"k":"w","s":15,"v":14,"p":9},{"c":"","f":2,"k":"e","s":15,"v":14,"p":10}],[{"c":"","f":2,"k":"w","s":15,"v":15,"p":1},{"c":"","f":2,"k":"w","s":15,"v":15,"p":2},{"c":"","f":2,"k":"w","s":15,"v":15,"p":3},{"c":"","f":2,"k":"w","s":15,"v":15,"p":4},{"c":"","f":2,"k":"w","s":15,"v":15,"p":5},{"c":"","f":2,"k":"w","s":15,"v":15,"p":6},{"c":"","f":2,"k":"w","s":15,"v":15,"p":7},{"c":"","f":2,"k":"w","s":15,"v":15,"p":8},{"c":"","f":2,"k":"e","s":15,"v":15,"p":9}]],"263":[[{"c":"","f":2,"k":"w","s":15,"v":16,"p":1},{"c":"","f":2,"k":"w","s":15,"v":16,"p":2},{"c":"","f":2,"k":"w","s":15,"v":16,"p":3},{"c":"","f":2,"k":"w","s":15,"v":16,"p":4},{"c":"","f":2,"k":"w","s":15,"v":16,"p":5},{"c":"","f":2,"k":"w","s":15,"v":16,"p":6},{"c":"","f":2,"k":"w","s":15,"v":16,"p":7},{"c":"","f":2,"k":"e","s":15,"v":16,"p":8}],[{"c":"","f":2,"k":"w","s":15,"v":17,"p":1},{"c":"","f":2,"k":"w","s":15,"v":17,"p":2},{"c":"","f":2,"k":"w","s":15,"v":17,"p":3},{"c":"","f":2,"k":"w","s":15,"v":17,"p":4},{"c":"","f":2,"k":"w","s":15,"v":17,"p":5},{"c":"","f":2,"k":"e","s":15,"v":17,"p":6},{"c":"","f":2,"k":"w","s":15,"v":18,"p":1},{"c":"","f":2,"k":"w","s":15,"v":18,"p":2},{"c":"","f":2,"k":"w","s":15,"v":18,"p":3},{"c":"","f":2,"k":"w","s":15,"v":18,"p":4}],[{"c":"","f":2,"k":"w","s":15,"v":18,"p":5},{"c":"","f":2,"k":"w","s":15,"v":18,"p":6},{"c":"","f":2,"k":"w","s":15,"v":18,"p":7},{"c":"","f":2,"k":"e","s":15,"v":18,"p":8},{"c":"","f":2,"k":"w","s":15,"v":19,"p":1},{"c":"","f":2,"k":"w","s":15,"v":19,"p":2},{"c":"","f":2,"k":"w","s":15,"v":19,"p":3},{"c":"","f":2,"k":"w","s":15,"v":19,"p":4}],[{"c":"","f":2,"k":"w","s":15,"v":19,"p":5},{"c":"","f":2,"k":"w","s":15,"v":19,"p":6},{"c":"","f":2,"k":"w","s":15,"v":19,"p":7},{"c":"","f":2,"k":"w","s":15,"v":19,"p":8},{"c":"","f":2,"k":"w","s":15,"v":19,"p":9},{"c":"","f":2,"k":"w","s":15,"v":19,"p":10},{"c":"","f":2,"k":"w","s":15,"v":19,"p":11},{"c":"","f":2,"k":"e","s":15,"v":19,"p":12},{"c":"","f":2,"k":"w","s":15,"v":20,"p":1},{"c":"","f":2,"k":"w","s":15,"v":20,"p":2}],[{"c":"","f":2,"k":"w","s":15,"v":20,"p":3},{"c":"","f":2,"k":"w","s":15,"v":20,"p":4},{"c":"","f":2,"k":"w","s":15,"v":20,"p":5},{"c":"","f":2,"k":"w","s":15,"v":20,"p":6},{"c":"","f":2,"k":"w","s":15,"v":20,"p":7},{"c":"","f":2,"k":"w","s":15,"v":20,"p":8},{"c":"","f":2,"k":"e","s":15,"v":20,"p":9},{"c":"","f":2,"k":"w","s":15,"v":21,"p":1},{"c":"","f":2,"k":"w","s":15,"v":21,"p":2},{"c":"","f":2,"k":"w","s":15,"v":21,"p":3},{"c":"","f":2,"k":"w","s":15,"v":21,"p":4}],[{"c":"","f":2,"k":"w","s":15,"v":21,"p":5},{"c":"","f":2,"k":"w","s":15,"v":21,"p":6},{"c":"","f":2,"k":"w","s":15,"v":21,"p":7},{"c":"","f":2,"k":"w","s":15,"v":21,"p":8},{"c":"","f":2,"k":"w","s":15,"v":21,"p":9},{"c":"","f":2,"k":"w","s":15,"v":21,"p":10},{"c":"","f":2,"k":"w","s":15,"v":21,"p":11},{"c":"","f":2,"k":"e","s":15,"v":21,"p":12},{"c":"","f":2,"k":"w","s":15,"v":22,"p":1}],[{"c":"","f":2,"k":"w","s":15,"v":22,"p":2},{"c":"","f":2,"k":"w","s":15,"v":22,"p":3},{"c":"","f":2,"k":"w","s":15,"v":22,"p":4},{"c":"","f":2,"k":"w","s":15,"v":22,"p":5},{"c":"","f":2,"k":"w","s":15,"v":22,"p":6},{"c":"","f":2,"k":"w","s":15,"v":22,"p":7},{"c":"","f":2,"k":"w","s":15,"v":22,"p":8},{"c":"","f":2,"k":"w","s":15,"v":22,"p":9},{"c":"","f":2,"k":"w","s":15,"v":22,"p":10}],[{"c":"","f":2,"k":"w","s":15,"v":22,"p":11},{"c":"","f":2,"k":"w","s":15,"v":22,"p":12},{"c":"","f":2,"k":"e","s":15,"v":22,"p":13},{"c":"","f":2,"k":"w","s":15,"v":23,"p":1},{"c":"","f":2,"k":"w","s":15,"v":23,"p":2},{"c":"","f":2,"k":"w","s":15,"v":23,"p":3},{"c":"","f":2,"k":"w","s":15,"v":23,"p":4},{"c":"","f":2,"k":"w","s":15,"v":23,"p":5},{"c":"","f":2,"k":"w","s":15,"v":23,"p":6},{"c":"","f":2,"k":"e","s":15,"v":23,"p":7}],[{"c":"","f":2,"k":"w","s":15,"v":24,"p":1},{"c":"","f":2,"k":"w","s":15,"v":24,"p":2},{"c":"","f":2,"k":"w","s":15,"v":24,"p":3},{"c":"","f":2,"k":"w","s":15,"v":24,"p":4},{"c":"","f":2,"k":"w","s":15,"v":24,"p":5},{"c":"","f":2,"k":"w","s":15,"v":24,"p":6},{"c":"","f":2,"k":"w","s":15,"v":24,"p":7},{"c":"","f":2,"k":"e","s":15,"v":24,"p":8}],[{"c":"","f":2,"k":"w","s":15,"v":25,"p":1},{"c":"","f":2,"k":"w","s":15,"v":25,"p":2},{"c":"","f":2,"k":"w","s":15,"v":25,"p":3},{"c":"","f":2,"k":"w","s":15,"v":25,"p":4},{"c":"","f":2,"k":"w","s":15,"v":25,"p":5},{"c":"","f":2,"k":"w","s":15,"v":25,"p":6},{"c":"","f":2,"k":"w","s":15,"v":25,"p":7},{"c":"","f":2,"k":"e","s":15,"v":25,"p":8},{"c":"","f":2,"k":"w","s":15,"v":26,"p":1},{"c":"","f":2,"k":"w","s":15,"v":26,"p":2}],[{"c":"","f":2,"k":"w","s":15,"v":26,"p":3},{"c":"","f":2,"k":"w","s":15,"v":26,"p":4},{"c":"","f":2,"k":"w","s":15,"v":26,"p":5},{"c":"","f":2,"k":"w","s":15,"v":26,"p":6},{"c":"","f":2,"k":"w","s":15,"v":26,"p":7},{"c":"","f":2,"k":"w","s":15,"v":26,"p":8},{"c":"","f":2,"k":"e","s":15,"v":26,"p":9},{"c":"","f":2,"k":"w","s":15,"v":27,"p":1},{"c":"","f":2,"k":"w","s":15,"v":27,"p":2},{"c":"","f":2,"k":"w","s":15,"v":27,"p":3}],[{"c":"","f":2,"k":"w","s":15,"v":27,"p":4},{"c":"","f":2,"k":"w","s":15,"v":27,"p":5},{"c":"","f":2,"k":"w","s":15,"v":27,"p":6},{"c":"","f":2,"k":"w","s":15,"v":27,"p":7},{"c":"","f":2,"k":"e","s":15,"v":27,"p":8},{"c":"","f":2,"k":"w","s":15,"v":28,"p":1},{"c":"","f":2,"k":"w","s":15,"v":28,"p":2},{"c":"","f":2,"k":"w","s":15,"v":28,"p":3},{"c":"","f":2,"k":"w","s":15,"v":28,"p":4},{"c":"","f":2,"k":"w","s":15,"v":28,"p":5},{"c":"","f":2,"k":"w","s":15,"v":28,"p":6},{"c":"","f":2,"k":"w","s":15,"v":28,"p":7}],[{"c":"","f":2,"k":"w","s":15,"v":28,"p":8},{"c":"","f":2,"k":"w","s":15,"v":28,"p":9},{"c":"","f":2,"k":"w","s":15,"v":28,"p":10},{"c":"","f":2,"k":"w","s":15,"v":28,"p":11},{"c":"","f":2,"k":"w","s":15,"v":28,"p":12},{"c":"","f":2,"k":"e","s":15,"v":28,"p":13},{"c":"","f":2,"k":"w","s":15,"v":29,"p":1},{"c":"","f":2,"k":"w","s":15,"v":29,"p":2},{"c":"","f":2,"k":"w","s":15,"v":29,"p":3},{"c":"","f":2,"k":"w","s":15,"v":29,"p":4}],[{"c":"","f":2,"k":"w","s":15,"v":29,"p":5},{"c":"","f":2,"k":"w","s":15,"v":29,"p":6},{"c":"","f":2,"k":"w","s":15,"v":29,"p":7},{"c":"","f":2,"k":"w","s":15,"v":29,"p":8},{"c":"","f":2,"k":"w","s":15,"v":29,"p":9},{"c":"","f":2,"k":"e","s":15,"v":29,"p":10},{"c":"","f":2,"k":"w","s":15,"v":30,"p":1},{"c":"","f":2,"k":"w","s":15,"v":30,"p":2},{"c":"","f":2,"k":"w","s":15,"v":30,"p":3}],[{"c":"","f":2,"k":"w","s":15,"v":30,"p":4},{"c":"","f":2,"k":"e","s":15,"v":30,"p":5},{"c":"","f":2,"k":"w","s":15,"v":31,"p":1},{"c":"","f":2,"k":"w","s":15,"v":31,"p":2},{"c":"","f":2,"k":"w","s":15,"v":31,"p":3},{"c":"","f":2,"k":"w","s":15,"v":31,"p":4},{"c":"","f":2,"k":"w","s":15,"v":31,"p":5},{"c":"","f":2,"k":"w","s":15,"v":31,"p":6},{"c":"","f":2,"k":"w","s":15,"v":31,"p":7},{"c":"","f":2,"k":"e","s":15,"v":31,"p":8}]],"264":[[{"c":"","f":2,"k":"w","s":15,"v":32,"p":1},{"c":"","f":2,"k":"w","s":15,"v":32,"p":2},{"c":"","f":2,"k":"w","s":15,"v":32,"p":3},{"c":"","f":2,"k":"w","s":15,"v":32,"p":4},{"c":"","f":2,"k":"w","s":15,"v":32,"p":5},{"c":"","f":2,"k":"w","s":15,"v":32,"p":6},{"c":"","f":2,"k":"w","s":15,"v":32,"p":7},{"c":"","f":2,"k":"w","s":15,"v":32,"p":8},{"c":"","f":2,"k":"e","s":15,"v":32,"p":9},{"c":"","f":2,"k":"w","s":15,"v":33,"p":1},{"c":"","f":2,"k":"w","s":15,"v":33,"p":2},{"c":"","f":2,"k":"w","s":15,"v":33,"p":3}],[{"c":"","f":2,"k":"w","s":15,"v":33,"p":4},{"c":"","f":2,"k":"w","s":15,"v":33,"p":5},{"c":"","f":2,"k":"w","s":15,"v":33,"p":6},{"c":"","f":2,"k":"w","s":15,"v":33,"p":7},{"c":"","f":2,"k":"w","s":15,"v":33,"p":8},{"c":"","f":2,"k":"w","s":15,"v":33,"p":9},{"c":"","f":2,"k":"w","s":15,"v":33,"p":10},{"c":"","f":2,"k":"w","s":15,"v":33,"p":11},{"c":"","f":2,"k":"e","s":15,"v":33,"p":12}],[{"c":"","f":2,"k":"w","s":15,"v":34,"p":1},{"c":"","f":2,"k":"w","s":15,"v":34,"p":2},{"c":"","f":2,"k":"w","s":15,"v":34,"p":3},{"c":"","f":2,"k":"w","s":15,"v":34,"p":4},{"c":"","f":2,"k":"w","s":15,"v":34,"p":5},{"c":"","f":2,"k":"e","s":15,"v":34,"p":6},{"c":"","f":2,"k":"w","s":15,"v":35,"p":1},{"c":"","f":2,"k":"w","s":15,"v":35,"p":2},{"c":"","f":2,"k":"w","s":15,"v":35,"p":3},{"c":"","f":2,"k":"w","s":15,"v":35,"p":4},{"c":"","f":2,"k":"w","s":15,"v":35,"p":5}],[{"c":"","f":2,"k":"w","s":15,"v":35,"p":6},{"c":"","f":2,"k":"e","s":15,"v":35,"p":7},{"c":"","f":2,"k":"w","s":15,"v":36,"p":1},{"c":"","f":2,"k":"w","s":15,"v":36,"p":2},{"c":"","f":2,"k":"w","s":15,"v":36,"p":3},{"c":"","f":2,"k":"w","s":15,"v":36,"p":4},{"c":"","f":2,"k":"w","s":15,"v":36,"p":5},{"c":"","f":2,"k":"w","s":15,"v":36,"p":6},{"c":"","f":2,"k":"e","s":15,"v":36,"p":7},{"c":"","f":2,"k":"w","s":15,"v":37,"p":1},{"c":"","f":2,"k":"w","s":15,"v":37,"p":2}],[{"c":"","f":2,"k":"w","s":15,"v":37,"p":3},{"c":"","f":2,"k":"w","s":15,"v":37,"p":4},{"c":"","f":2,"k":"e","s":15,"v":37,"p":5},{"c":"","f":2,"k":"w","s":15,"v":38,"p":1},{"c":"","f":2,"k":"w","s":15,"v":38,"p":2},{"c":"","f":2,"k":"w","s":15,"v":38,"p":3},{"c":"","f":2,"k":"w","s":15,"v":38,"p":4},{"c":"","f":2,"k":"e","s":15,"v":38,"p":5},{"c":"","f":2,"k":"w","s":15,"v":39,"p":1},{"c":"","f":2,"k":"w","s":15,"v":39,"p":2},{"c":"","f":2,"k":"w","s":15,"v":39,"p":3}],[{"c":"","f":2,"k":"w","s":15,"v":39,"p":4},{"c":"","f":2,"k":"w","s":15,"v":39,"p":5},{"c":"","f":2,"k":"w","s":15,"v":39,"p":6},{"c":"","f":2,"k":"w","s":15,"v":39,"p":7},{"c":"","f":2,"k":"w","s":15,"v":39,"p":8},{"c":"","f":2,"k":"w","s":15,"v":39,"p":9},{"c":"","f":2,"k":"w","s":15,"v":39,"p":10},{"c":"","f":2,"k":"e","s":15,"v":39,"p":11}],[{"c":"","f":2,"k":"w","s":15,"v":40,"p":1},{"c":"","f":2,"k":"w","s":15,"v":40,"p":2},{"c":"","f":2,"k":"w","s":15,"v":40,"p":3},{"c":"","f":2,"k":"w","s":15,"v":40,"p":4},{"c":"","f":2,"k":"e","s":15,"v":40,"p":5},{"c":"","f":2,"k":"w","s":15,"v":41,"p":1},{"c":"","f":2,"k":"w","s":15,"v":41,"p":2},{"c":"","f":2,"k":"w","s":15,"v":41,"p":3},{"c":"","f":2,"k":"w","s":15,"v":41,"p":4}],[{"c":"","f":2,"k":"w","s":15,"v":41,"p":5},{"c":"","f":2,"k":"e","s":15,"v":41,"p":6},{"c":"","f":2,"k":"w","s":15,"v":42,"p":1},{"c":"","f":2,"k":"w","s":15,"v":42,"p":2},{"c":"","f":2,"k":"w","s":15,"v":42,"p":3},{"c":"","f":2,"k":"w","s":15,"v":42,"p":4},{"c":"","f":2,"k":"w","s":15,"v":42,"p":5},{"c":"","f":2,"k":"w","s":15,"v":42,"p":6},{"c":"","f":2,"k":"w","s":15,"v":42,"p":7},{"c":"","f":2,"k":"w","s":15,"v":42,"p":8}],[{"c":"","f":2,"k":"w","s":15,"v":42,"p":9},{"c":"","f":2,"k":"w","s":15,"v":42,"p":10},{"c":"","f":2,"k":"w","s":15,"v":42,"p":11},{"c":"","f":2,"k":"e","s":15,"v":42,"p":12},{"c":"","f":2,"k":"w","s":15,"v":43,"p":1},{"c":"","f":2,"k":"w","s":15,"v":43,"p":2},{"c":"","f":2,"k":"w","s":15,"v":43,"p":3},{"c":"","f":2,"k":"w","s":15,"v":43,"p":4},{"c":"","f":2,"k":"e","s":15,"v":43,"p":5}],[{"c":"","f":2,"k":"w","s":15,"v":44,"p":1},{"c":"","f":2,"k":"w","s":15,"v":44,"p":2},{"c":"","f":2,"k":"w","s":15,"v":44,"p":3},{"c":"","f":2,"k":"w","s":15,"v":44,"p":4},{"c":"","f":2,"k":"w","s":15,"v":44,"p":5},{"c":"","f":2,"k":"w","s":15,"v":44,"p":6},{"c":"","f":2,"k":"w","s":15,"v":44,"p":7},{"c":"","f":2,"k":"w","s":15,"v":44,"p":8},{"c":"","f":2,"k":"e","s":15,"v":44,"p":9},{"c":"","f":2,"k":"w","s":15,"v":45,"p":1}],[{"c":"","f":2,"k":"w","s":15,"v":45,"p":2},{"c":"","f":2,"k":"w","s":15,"v":45,"p":3},{"c":"","f":2,"k":"w","s":15,"v":45,"p":4},{"c":"","f":2,"k":"w","s":15,"v":45,"p":5},{"c":"","f":2,"k":"e","s":15,"v":45,"p":6},{"c":"","f":2,"k":"w","s":15,"v":46,"p":1},{"c":"","f":2,"k":"w","s":15,"v":46,"p":2},{"c":"","f":2,"k":"w","s":15,"v":46,"p":3},{"c":"","f":2,"k":"e","s":15,"v":46,"p":4}],[{"c":"","f":2,"k":"w","s":15,"v":47,"p":1},{"c":"","f":2,"k":"w","s":15,"v":47,"p":2},{"c":"","f":2,"k":"w","s":15,"v":47,"p":3},{"c":"","f":2,"k":"w","s":15,"v":47,"p":4},{"c":"","f":2,"k":"w","s":15,"v":47,"p":5},{"c":"","f":2,"k":"w","s":15,"v":47,"p":6},{"c":"","f":2,"k":"w","s":15,"v":47,"p":7},{"c":"","f":2,"k":"w","s":15,"v":47,"p":8},{"c":"","f":2,"k":"w","s":15,"v":47,"p":9},{"c":"","f":2,"k":"w","s":15,"v":47,"p":10},{"c":"","f":2,"k":"e","s":15,"v":47,"p":11}],[{"c":"","f":2,"k":"w","s":15,"v":48,"p":1},{"c":"","f":2,"k":"w","s":15,"v":48,"p":2},{"c":"","f":2,"k":"w","s":15,"v":48,"p":3},{"c":"","f":2,"k":"w","s":15,"v":48,"p":4},{"c":"","f":2,"k":"w","s":15,"v":48,"p":5},{"c":"","f":2,"k":"w","s":15,"v":48,"p":6},{"c":"","f":2,"k":"w","s":15,"v":48,"p":7},{"c":"","f":2,"k":"w","s":15,"v":48,"p":8},{"c":"","f":2,"k":"e","s":15,"v":48,"p":9}],[{"c":"","f":2,"k":"q"},{"c":"","f":2,"k":"w","s":15,"v":49,"p":1},{"c":"","f":2,"k":"w","s":15,"v":49,"p":2},{"c":"","f":2,"k":"w","s":15,"v":49,"p":3},{"c":"","f":2,"k":"w","s":15,"v":49,"p":4},{"c":"","f":2,"k":"w","s":15,"v":49,"p":5},{"c":"","f":2,"k":"w","s":15,"v":49,"p":6},{"c":"","f":2,"k":"e","s":15,"v":49,"p":7},{"c":"","f":2,"k":"w","s":15,"v":50,"p":1},{"c":"","f":2,"k":"w","s":15,"v":50,"p":2}],[{"c":"","f":2,"k":"w","s":15,"v":50,"p":3},{"c":"","f":2,"k":"w","s":15,"v":50,"p":4},{"c":"","f":2,"k":"w","s":15,"v":50,"p":5},{"c":"","f":2,"k":"e","s":15,"v":50,"p":6},{"c":"","f":2,"k":"w","s":15,"v":51,"p":1},{"c":"","f":2,"k":"w","s":15,"v":51,"p":2},{"c":"","f":2,"k":"w","s":15,"v":51,"p":3},{"c":"","f":2,"k":"w","s":15,"v":51,"p":4},{"c":"","f":2,"k":"e","s":15,"v":51,"p":5}]],"265":[[{"c":"","f":2,"k":"w","s":15,"v":52,"p":1},{"c":"","f":2,"k":"w","s":15,"v":52,"p":2},{"c":"","f":2,"k":"w","s":15,"v":52,"p":3},{"c":"","f":2,"k":"w","s":15,"v":52,"p":4},{"c":"","f":2,"k":"w","s":15,"v":52,"p":5},{"c":"","f":2,"k":"w","s":15,"v":52,"p":6},{"c":"","f":2,"k":"w","s":15,"v":52,"p":7},{"c":"","f":2,"k":"w","s":15,"v":52,"p":8},{"c":"","f":2,"k":"w","s":15,"v":52,"p":9},{"c":"","f":2,"k":"e","s":15,"v":52,"p":10},{"c":"","f":2,"k":"w","s":15,"v":53,"p":1}],[{"c":"","f":2,"k":"w","s":15,"v":53,"p":2},{"c":"","f":2,"k":"w","s":15,"v":53,"p":3},{"c":"","f":2,"k":"w","s":15,"v":53,"p":4},{"c":"","f":2,"k":"w","s":15,"v":53,"p":5},{"c":"","f":2,"k":"w","s":15,"v":53,"p":6},{"c":"","f":2,"k":"w","s":15,"v":53,"p":7},{"c":"","f":2,"k":"e","s":15,"v":53,"p":8},{"c":"","f":2,"k":"w","s":15,"v":54,"p":1},{"c":"","f":2,"k":"w","s":15,"v":54,"p":2},{"c":"","f":2,"k":"w","s":15,"v":54,"p":3},{"c":"","f":2,"k":"w","s":15,"v":54,"p":4}],[{"c":"","f":2,"k":"w","s":15,"v":54,"p":5},{"c":"","f":2,"k":"w","s":15,"v":54,"p":6},{"c":"","f":2,"k":"w","s":15,"v":54,"p":7},{"c":"","f":2,"k":"w","s":15,"v":54,"p":8},{"c":"","f":2,"k":"e","s":15,"v":54,"p":9},{"c":"","f":2,"k":"w","s":15,"v":55,"p":1},{"c":"","f":2,"k":"w","s":15,"v":55,"p":2},{"c":"","f":2,"k":"w","s":15,"v":55,"p":3}],[{"c":"","f":2,"k":"w","s":15,"v":55,"p":4},{"c":"","f":2,"k":"w","s":15,"v":55,"p":5},{"c":"","f":2,"k":"w","s":15,"v":55,"p":6},{"c":"","f":2,"k":"w","s":15,"v":55,"p":7},{"c":"","f":2,"k":"e","s":15,"v":55,"p":8},{"c":"","f":2,"k":"w","s":15,"v":56,"p":1},{"c":"","f":2,"k":"w","s":15,"v":56,"p":2},{"c":"","f":2,"k":"w","s":15,"v":56,"p":3},{"c":"","f":2,"k":"w","s":15,"v":56,"p":4},{"c":"","f":2,"k":"w","s":15,"v":56,"p":5}],[{"c":"","f":2,"k":"w","s":15,"v":56,"p":6},{"c":"","f":2,"k":"w","s":15,"v":56,"p":7},{"c":"","f":2,"k":"w","s":15,"v":56,"p":8},{"c":"","f":2,"k":"e","s":15,"v":56,"p":9},{"c":"","f":2,"k":"w","s":15,"v":57,"p":1},{"c":"","f":2,"k":"w","s":15,"v":57,"p":2},{"c":"","f":2,"k":"w","s":15,"v":57,"p":3},{"c":"","f":2,"k":"w","s":15,"v":57,"p":4},{"c":"","f":2,"k":"w","s":15,"v":57,"p":5},{"c":"","f":2,"k":"e","s":15,"v":57,"p":6}],[{"c":"","f":2,"k":"w","s":15,"v":58,"p":1},{"c":"","f":2,"k":"w","s":15,"v":58,"p":2},{"c":"","f":2,"k":"w","s":15,"v":58,"p":3},{"c":"","f":2,"k":"w","s":15,"v":58,"p":4},{"c":"","f":2,"k":"w","s":15,"v":58,"p":5},{"c":"","f":2,"k":"w","s":15,"v":58,"p":6},{"c":"","f":2,"k":"e","s":15,"v":58,"p":7},{"c":"","f":2,"k":"w","s":15,"v":59,"p":1},{"c":"","f":2,"k":"w","s":15,"v":59,"p":2},{"c":"","f":2,"k":"w","s":15,"v":59,"p":3}],[{"c":"","f":2,"k":"w","s":15,"v":59,"p":4},{"c":"","f":2,"k":"w","s":15,"v":59,"p":5},{"c":"","f":2,"k":"w","s":15,"v":59,"p":6},{"c":"","f":2,"k":"e","s":15,"v":59,"p":7},{"c":"","f":2,"k":"w","s":15,"v":60,"p":1},{"c":"","f":2,"k":"w","s":15,"v":60,"p":2},{"c":"","f":2,"k":"w","s":15,"v":60,"p":3},{"c":"","f":2,"k":"w","s":15,"v":60,"p":4},{"c":"","f":2,"k":"w","s":15,"v":60,"p":5}],[{"c":"","f":2,"k":"w","s":15,"v":60,"p":6},{"c":"","f":2,"k":"e","s":15,"v":60,"p":7},{"c":"","f":2,"k":"w","s":15,"v":61,"p":1},{"c":"","f":2,"k":"w","s":15,"v":61,"p":2},{"c":"","f":2,"k":"w","s":15,"v":61,"p":3},{"c":"","f":2,"k":"w","s":15,"v":61,"p":4},{"c":"","f":2,"k":"w","s":15,"v":61,"p":5},{"c":"","f":2,"k":"e","s":15,"v":61,"p":6},{"c":"","f":2,"k":"w","s":15,"v":62,"p":1}],[{"c":"","f":2,"k":"w","s":15,"v":62,"p":2},{"c":"","f":2,"k":"w","s":15,"v":62,"p":3},{"c":"","f":2,"k":"w","s":15,"v":62,"p":4},{"c":"","f":2,"k":"e","s":15,"v":62,"p":5},{"c":"","f":2,"k":"w","s":15,"v":63,"p":1},{"c":"","f":2,"k":"w","s":15,"v":63,"p":2},{"c":"","f":2,"k":"w","s":15,"v":63,"p":3},{"c":"","f":2,"k":"w","s":15,"v":63,"p":4},{"c":"","f":2,"k":"w","s":15,"v":63,"p":5},{"c":"","f":2,"k":"w","s":15,"v":63,"p":6}],[{"c":"","f":2,"k":"w","s":15,"v":63,"p":7},{"c":"","f":2,"k":"e","s":15,"v":63,"p":8},{"c":"","f":2,"k":"w","s":15,"v":64,"p":1},{"c":"","f":2,"k":"w","s":15,"v":64,"p":2},{"c":"","f":2,"k":"w","s":15,"v":64,"p":3},{"c":"","f":2,"k":"w","s":15,"v":64,"p":4},{"c":"","f":2,"k":"e","s":15,"v":64,"p":5},{"c":"","f":2,"k":"w","s":15,"v":65,"p":1}],[{"c":"","f":2,"k":"w","s":15,"v":65,"p":2},{"c":"","f":2,"k":"w","s":15,"v":65,"p":3},{"c":"","f":2,"k":"w","s":15,"v":65,"p":4},{"c":"","f":2,"k":"w","s":15,"v":65,"p":5},{"c":"","f":2,"k":"w","s":15,"v":65,"p":6},{"c":"","f":2,"k":"w","s":15,"v":65,"p":7},{"c":"","f":2,"k":"w","s":15,"v":65,"p":8},{"c":"","f":2,"k":"w","s":15,"v":65,"p":9},{"c":"","f":2,"k":"w","s":15,"v":65,"p":10},{"c":"","f":2,"k":"w","s":15,"v":65,"p":11}],[{"c":"","f":2,"k":"w","s":15,"v":65,"p":12},{"c":"","f":2,"k":"w","s":15,"v":65,"p":13},{"c":"","f":2,"k":"w","s":15,"v":65,"p":14},{"c":"","f":2,"k":"e","s":15,"v":65,"p":15},{"c":"","f":2,"k":"w","s":15,"v":66,"p":1},{"c":"","f":2,"k":"w","s":15,"v":66,"p":2},{"c":"","f":2,"k":"w","s":15,"v":66,"p":3},{"c":"","f":2,"k":"w","s":15,"v":66,"p":4},{"c":"","f":2,"k":"w","s":15,"v":66,"p":5}],[{"c":"","f":2,"k":"w","s":15,"v":66,"p":6},{"c":"","f":2,"k":"w","s":15,"v":66,"p":7},{"c":"","f":2,"k":"w","s":15,"v":66,"p":8},{"c":"","f":2,"k":"w","s":15,"v":66,"p":9},{"c":"","f":2,"k":"e","s":15,"v":66,"p":10},{"c":"","f":2,"k":"w","s":15,"v":67,"p":1},{"c":"","f":2,"k":"w","s":15,"v":67,"p":2},{"c":"","f":2,"k":"w","s":15,"v":67,"p":3}],[{"c":"","f":2,"k":"w","s":15,"v":67,"p":4},{"c":"","f":2,"k":"e","s":15,"v":67,"p":5},{"c":"","f":2,"k":"w","s":15,"v":68,"p":1},{"c":"","f":2,"k":"w","s":15,"v":68,"p":2},{"c":"","f":2,"k":"w","s":15,"v":68,"p":3},{"c":"","f":2,"k":"w","s":15,"v":68,"p":4},{"c":"","f":2,"k":"w","s":15,"v":68,"p":5},{"c":"","f":2,"k":"w","s":15,"v":68,"p":6},{"c":"","f":2,"k":"e","s":15,"v":68,"p":7}],[{"c":"","f":2,"k":"w","s":15,"v":69,"p":1},{"c":"","f":2,"k":"w","s":15,"v":69,"p":2},{"c":"","f":2,"k":"w","s":15,"v":69,"p":3},{"c":"","f":2,"k":"w","s":15,"v":69,"p":4},{"c":"","f":2,"k":"e","s":15,"v":69,"p":5},{"c":"","f":2,"k":"w","s":15,"v":70,"p":1},{"c":"","f":2,"k":"w","s":15,"v":70,"p":2},{"c":"","f":2,"k":"w","s":15,"v":70,"p":3},{"c":"","f":2,"k":"w","s":15,"v":70,"p":4},{"c":"","f":2,"k":"w","s":15,"v":70,"p":5},{"c":"","f":2,"k":"e","s":15,"v":70,"p":6}]],"266":[[{"c":"","f":3,"k":"w","s":15,"v":71,"p":1},{"c":"","f":3,"k":"w","s":15,"v":71,"p":2},{"c":"","f":3,"k":"w","s":15,"v":71,"p":3},{"c":"","f":3,"k":"w","s":15,"v":71,"p":4},{"c":"","f":3,"k":"w","s":15,"v":71,"p":5},{"c":"","f":3,"k":"w","s":15,"v":71,"p":6},{"c":"","f":3,"k":"e","s":15,"v":71,"p":7},{"c":"","f":3,"k":"w","s":15,"v":72,"p":1},{"c":"","f":3,"k":"w","s":15,"v":72,"p":2},{"c":"","f":3,"k":"w","s":15,"v":72,"p":3},{"c":"","f":3,"k":"w","s":15,"v":72,"p":4}],[{"c":"","f":3,"k":"w","s":15,"v":72,"p":5},{"c":"","f":3,"k":"e","s":15,"v":72,"p":6},{"c":"","f":3,"k":"w","s":15,"v":73,"p":1},{"c":"","f":3,"k":"w","s":15,"v":73,"p":2},{"c":"","f":3,"k":"w","s":15,"v":73,"p":3},{"c":"","f":3,"k":"e","s":15,"v":73,"p":4},{"c":"","f":3,"k":"w","s":15,"v":74,"p":1},{"c":"","f":3,"k":"w","s":15,"v":74,"p":2}],[{"c":"","f":3,"k":"w","s":15,"v":74,"p":3},{"c":"","f":3,"k":"w","s":15,"v":74,"p":4},{"c":"","f":3,"k":"w","s":15,"v":74,"p":5},{"c":"","f":3,"k":"w","s":15,"v":74,"p":6},{"c":"","f":3,"k":"w","s":15,"v":74,"p":7},{"c":"","f":3,"k":"w","s":15,"v":74,"p":8},{"c":"","f":3,"k":"e","s":15,"v":74,"p":9},{"c":"","f":3,"k":"w","s":15,"v":75,"p":1},{"c":"","f":3,"k":"w","s":15,"v":75,"p":2},{"c":"","f":3,"k":"w","s":15,"v":75,"p":3}],[{"c":"","f":3,"k":"w","s":15,"v":75,"p":4},{"c":"","f":3,"k":"w","s":15,"v":75,"p":5},{"c":"","f":3,"k":"e","s":15,"v":75,"p":6},{"c":"","f":3,"k":"w","s":15,"v":76,"p":1},{"c":"","f":3,"k":"w","s":15,"v":76,"p":2},{"c":"","f":3,"k":"w","s":15,"v":76,"p":3},{"c":"","f":3,"k":"e","s":15,"v":76,"p":4},{"c":"","f":3,"k":"w","s":15,"v":77,"p":1},{"c":"","f":3,"k":"w","s":15,"v":77,"p":2},{"c":"","f":3,"k":"w","s":15,"v":77,"p":3}],[{"c":"","f":3,"k":"w","s":15,"v":77,"p":4},{"c":"","f":3,"k":"w","s":15,"v":77,"p":5},{"c":"","f":3,"k":"e","s":15,"v":77,"p":6},{"c":"","f":3,"k":"w","s":15,"v":78,"p":1},{"c":"","f":3,"k":"w","s":15,"v":78,"p":2},{"c":"","f":3,"k":"w","s":15,"v":78,"p":3},{"c":"","f":3,"k":"w","s":15,"v":78,"p":4},{"c":"","f":3,"k":"w","s":15,"v":78,"p":5},{"c":"","f":3,"k":"e","s":15,"v":78,"p":6}],[{"c":"","f":3,"k":"w","s":15,"v":79,"p":1},{"c":"","f":3,"k":"w","s":15,"v":79,"p":2},{"c":"","f":3,"k":"w","s":15,"v":79,"p":3},{"c":"","f":3,"k":"w","s":15,"v":79,"p":4},{"c":"","f":3,"k":"w","s":15,"v":79,"p":5},{"c":"","f":3,"k":"e","s":15,"v":79,"p":6},{"c":"","f":3,"k":"w","s":15,"v":80,"p":1},{"c":"","f":3,"k":"w","s":15,"v":80,"p":2},{"c":"","f":3,"k":"w","s":15,"v":80,"p":3}],[{"c":"","f":3,"k":"w","s":15,"v":80,"p":4},{"c":"","f":3,"k":"w","s":15,"v":80,"p":5},{"c":"","f":3,"k":"e","s":15,"v":80,"p":6},{"c":"","f":3,"k":"w","s":15,"v":81,"p":1},{"c":"","f":3,"k":"w","s":15,"v":81,"p":2},{"c":"","f":3,"k":"w","s":15,"v":81,"p":3},{"c":"","f":3,"k":"w","s":15,"v":81,"p":4},{"c":"","f":3,"k":"w","s":15,"v":81,"p":5},{"c":"","f":3,"k":"e","s":15,"v":81,"p":6}],[{"c":"","f":3,"k":"w","s":15,"v":82,"p":1},{"c":"","f":3,"k":"w","s":15,"v":82,"p":2},{"c":"","f":3,"k":"w","s":15,"v":82,"p":3},{"c":"","f":3,"k":"w","s":15,"v":82,"p":4},{"c":"","f":3,"k":"w","s":15,"v":82,"p":5},{"c":"","f":3,"k":"w","s":15,"v":82,"p":6},{"c":"","f":3,"k":"e","s":15,"v":82,"p":7},{"c":"","f":3,"k":"w","s":15,"v":83,"p":1}],[{"c":"","f":3,"k":"w","s":15,"v":83,"p":2},{"c":"","f":3,"k":"w","s":15,"v":83,"p":3},{"c":"","f":3,"k":"e","s":15,"v":83,"p":4},{"c":"","f":3,"k":"w","s":15,"v":84,"p":1},{"c":"","f":3,"k":"w","s":15,"v":84,"p":2},{"c":"","f":3,"k":"w","s":15,"v":84,"p":3},{"c":"","f":3,"k":"w","s":15,"v":84,"p":4},{"c":"","f":3,"k":"w","s":15,"v":84,"p":5},{"c":"","f":3,"k":"w","s":15,"v":84,"p":6},{"c":"","f":3,"k":"e","s":15,"v":84,"p":7}],[{"c":"","f":3,"k":"w","s":15,"v":85,"p":1},{"c":"","f":3,"k":"w","s":15,"v":85,"p":2},{"c":"","f":3,"k":"w","s":15,"v":85,"p":3},{"c":"","f":3,"k":"w","s":15,"v":85,"p":4},{"c":"","f":3,"k":"w","s":15,"v":85,"p":5},{"c":"","f":3,"k":"w","s":15,"v":85,"p":6},{"c":"","f":3,"k":"w","s":15,"v":85,"p":7},{"c":"","f":3,"k":"w","s":15,"v":85,"p":8},{"c":"","f":3,"k":"w","s":15,"v":85,"p":9}],[{"c":"","f":3,"k":"w","s":15,"v":85,"p":10},{"c":"","f":3,"k":"w","s":15,"v":85,"p":11},{"c":"","f":3,"k":"w","s":15,"v":85,"p":12},{"c":"","f":3,"k":"w","s":15,"v":85,"p":13},{"c":"","f":3,"k":"w","s":15,"v":85,"p":14},{"c":"","f":3,"k":"e","s":15,"v":85,"p":15},{"c":"","f":3,"k":"w","s":15,"v":86,"p":1},{"c":"","f":3,"k":"w","s":15,"v":86,"p":2},{"c":"","f":3,"k":"w","s":15,"v":86,"p":3}],[{"c":"","f":3,"k":"w","s":15,"v":86,"p":4},{"c":"","f":3,"k":"w","s":15,"v":86,"p":5},{"c":"","f":3,"k":"e","s":15,"v":86,"p":6},{"c":"","f":3,"k":"w","s":15,"v":87,"p":1},{"c":"","f":3,"k":"w","s":15,"v":87,"p":2},{"c":"","f":3,"k":"w","s":15,"v":87,"p":3},{"c":"","f":3,"k":"w","s":15,"v":87,"p":4},{"c":"","f":3,"k":"w","s":15,"v":87,"p":5}],[{"c":"","f":3,"k":"w","s":15,"v":87,"p":6},{"c":"","f":3,"k":"w","s":15,"v":87,"p":7},{"c":"","f":3,"k":"e","s":15,"v":87,"p":8},{"c":"","f":3,"k":"w","s":15,"v":88,"p":1},{"c":"","f":3,"k":"w","s":15,"v":88,"p":2},{"c":"","f":3,"k":"w","s":15,"v":88,"p":3},{"c":"","f":3,"k":"w","s":15,"v":88,"p":4},{"c":"","f":3,"k":"w","s":15,"v":88,"p":5},{"c":"","f":3,"k":"w","s":15,"v":88,"p":6},{"c":"","f":3,"k":"w","s":15,"v":88,"p":7},{"c":"","f":3,"k":"w","s":15,"v":88,"p":8}],[{"c":"","f":3,"k":"w","s":15,"v":88,"p":9},{"c":"","f":3,"k":"w","s":15,"v":88,"p":10},{"c":"","f":3,"k":"w","s":15,"v":88,"p":11},{"c":"","f":3,"k":"w","s":15,"v":88,"p":12},{"c":"","f":3,"k":"w","s":15,"v":88,"p":13},{"c":"","f":3,"k":"w","s":15,"v":88,"p":14},{"c":"","f":3,"k":"w","s":15,"v":88,"p":15},{"c":"","f":3,"k":"e","s":15,"v":88,"p":16},{"c":"","f":3,"k":"w","s":15,"v":89,"p":1}],[{"c":"","f":3,"k":"w","s":15,"v":89,"p":2},{"c":"","f":3,"k":"w","s":15,"v":89,"p":3},{"c":"","f":3,"k":"w","s":15,"v":89,"p":4},{"c":"","f":3,"k":"w","s":15,"v":89,"p":5},{"c":"","f":3,"k":"e","s":15,"v":89,"p":6},{"c":"","f":3,"k":"w","s":15,"v":90,"p":1},{"c":"","f":3,"k":"w","s":15,"v":90,"p":2},{"c":"","f":3,"k":"w","s":15,"v":90,"p":3},{"c":"","f":3,"k":"w","s":15,"v":90,"p":4},{"c":"","f":3,"k":"e","s":15,"v":90,"p":5}]],"267":[[{"c":"","f":3,"k":"w","s":15,"v":91,"p":1},{"c":"","f":3,"k":"w","s":15,"v":91,"p":2},{"c":"","f":3,"k":"w","s":15,"v":91,"p":3},{"c":"","f":3,"k":"w","s":15,"v":91,"p":4},{"c":"","f":3,"k":"e","s":15,"v":91,"p":5},{"c":"","f":3,"k":"w","s":15,"v":92,"p":1},{"c":"","f":3,"k":"w","s":15,"v":92,"p":2}],[{"c":"","f":3,"k":"w","s":15,"v":92,"p":3},{"c":"","f":3,"k":"e","s":15,"v":92,"p":4},{"c":"","f":3,"k":"w","s":15,"v":93,"p":1},{"c":"","f":3,"k":"w","s":15,"v":93,"p":2},{"c":"","f":3,"k":"w","s":15,"v":93,"p":3},{"c":"","f":3,"k":"e","s":15,"v":93,"p":4},{"c":"","f":3,"k":"w","s":15,"v":94,"p":1},{"c":"","f":3,"k":"w","s":15,"v":94,"p":2},{"c":"","f":3,"k":"w","s":15,"v":94,"p":3},{"c":"","f":3,"k":"w","s":15,"v":94,"p":4}],[{"c":"","f":3,"k":"w","s":15,"v":94,"p":5},{"c":"","f":3,"k":"w","s":15,"v":94,"p":6},{"c":"","f":3,"k":"e","s":15,"v":94,"p":7},{"c":"","f":3,"k":"w","s":15,"v":95,"p":1},{"c":"","f":3,"k":"w","s":15,"v":95,"p":2},{"c":"","f":3,"k":"w","s":15,"v":95,"p":3},{"c":"","f":3,"k":"e","s":15,"v":95,"p":4},{"c":"","f":3,"k":"w","s":15,"v":96,"p":1}],[{"c":"","f":3,"k":"w","s":15,"v":96,"p":2},{"c":"","f":3,"k":"w","s":15,"v":96,"p":3},{"c":"","f":3,"k":"w","s":15,"v":96,"p":4},{"c":"","f":3,"k":"w","s":15,"v":96,"p":5},{"c":"","f":3,"k":"w","s":15,"v":96,"p":6},{"c":"","f":3,"k":"w","s":15,"v":96,"p":7},{"c":"","f":3,"k":"w","s":15,"v":96,"p":8},{"c":"","f":3,"k":"e","s":15,"v":96,"p":9},{"c":"","f":3,"k":"w","s":15,"v":97,"p":1},{"c":"","f":3,"k":"w","s":15,"v":97,"p":2}],[{"c":"","f":3,"k":"w","s":15,"v":97,"p":3},{"c":"","f":3,"k":"w","s":15,"v":97,"p":4},{"c":"","f":3,"k":"w","s":15,"v":97,"p":5},{"c":"","f":3,"k":"w","s":15,"v":97,"p":6},{"c":"","f":3,"k":"w","s":15,"v":97,"p":7},{"c":"","f":3,"k":"e","s":15,"v":97,"p":8},{"c":"","f":3,"k":"w","s":15,"v":98,"p":1},{"c":"","f":3,"k":"w","s":15,"v":98,"p":2},{"c":"","f":3,"k":"w","s":15,"v":98,"p":3},{"c":"","f":3,"k":"w","s":15,"v":98,"p":4}],[{"c":"","f":3,"k":"w","s":15,"v":98,"p":5},{"c":"","f":3,"k":"w","s":15,"v":98,"p":6},{"c":"","f":3,"k":"e","s":15,"v":98,"p":7},{"c":"","f":3,"k":"w","s":15,"v":99,"p":1},{"c":"","f":3,"k":"w","s":15,"v":99,"p":2},{"c":"","f":3,"k":"w","s":15,"v":99,"p":3},{"c":"","f":3,"k":"w","s":15,"v":99,"p":4},{"c":"","f":3,"k":"w","s":15,"v":99,"p":5},{"c":"","f":3,"k":"e","s":15,"v":99,"p":6}],[{"c":"","f":0,"k":"h","s":16}],[{"c":"","f":1,"k":"b","s":16}],[{"c":"","f":3,"k":"w","s":16,"v":1,"p":1},{"c":"","f":3,"k":"w","s":16,"v":1,"p":2},{"c":"","f":3,"k":"w","s":16,"v":1,"p":3},{"c":"","f":3,"k":"w","s":16,"v":1,"p":4},{"c":"","f":3,"k":"w","s":16,"v":1,"p":5},{"c":"","f":3,"k":"w","s":16,"v":1,"p":6},{"c":"","f":3,"k":"w","s":16,"v":1,"p":7},{"c":"","f":3,"k":"w","s":16,"v":1,"p":8},{"c":"","f":3,"k":"w","s":16,"v":1,"p":9},{"c":"","f":3,"k":"e","s":16,"v":1,"p":10}],[{"c":"","f":3,"k":"w","s":16,"v":2,"p":1},{"c":"","f":3,"k":"w","s":16,"v":2,"p":2},{"c":"","f":3,"k":"w","s":16,"v":2,"p":3},{"c":"","f":3,"k":"w","s":16,"v":2,"p":4},{"c":"","f":3,"k":"w","s":16,"v":2,"p":5},{"c":"","f":3,"k":"w","s":16,"v":2,"p":6},{"c":"","f":3,"k":"w","s":16,"v":2,"p":7},{"c":"","f":3,"k":"w","s":16,"v":2,"p":8},{"c":"","f":3,"k":"w","s":16,"v":2,"p":9}],[{"c":"","f":3,"k":"w","s":16,"v":2,"p":10},{"c":"","f":3,"k":"w","s":16,"v":2,"p":11},{"c":"","f":3,"k":"w","s":16,"v":2,"p":12},{"c":"","f":3,"k":"w","s":16,"v":2,"p":13},{"c":"","f":3,"k":"w","s":16,"v":2,"p":14},{"c":"","f":3,"k":"w","s":16,"v":2,"p":15},{"c":"","f":3,"k":"w","s":16,"v":2,"p":16},{"c":"","f":3,"k":"w","s":16,"v":2,"p":17},{"c":"","f":3,"k":"w","s":16,"v":2,"p":18},{"c":"","f":3,"k":"e","s":16,"v":2,"p":19},{"c":"","f":3,"k":"w","s":16,"v":3,"p":1}],[{"c":"","f":3,"k":"w","s":16,"v":3,"p":2},{"c":"","f":3,"k":"w","s":16,"v":3,"p":3},{"c":"","f":3,"k":"w","s":16,"v":3,"p":4},{"c":"","f":3,"k":"w","s":16,"v":3,"p":5},{"c":"","f":3,"k":"w","s":16,"v":3,"p":6},{"c":"","f":3,"k":"w","s":16,"v":3,"p":7},{"c":"","f":3,"k":"e","s":16,"v":3,"p":8},{"c":"","f":3,"k":"w","s":16,"v":4,"p":1}],[{"c":"","f":3,"k":"w","s":16,"v":4,"p":2},{"c":"","f":3,"k":"w","s":16,"v":4,"p":3},{"c":"","f":3,"k":"w","s":16,"v":4,"p":4},{"c":"","f":3,"k":"w","s":16,"v":4,"p":5},{"c":"","f":3,"k":"w","s":16,"v":4,"p":6},{"c":"","f":3,"k":"w","s":16,"v":4,"p":7},{"c":"","f":3,"k":"w","s":16,"v":4,"p":8},{"c":"","f":3,"k":"e","s":16,"v":4,"p":9},{"c":"","f":3,"k":"w","s":16,"v":5,"p":1}],[{"c":"","f":3,"k":"w","s":16,"v":5,"p":2},{"c":"","f":3,"k":"w","s":16,"v":5,"p":3},{"c":"","f":3,"k":"w","s":16,"v":5,"p":4},{"c":"","f":3,"k":"w","s":16,"v":5,"p":5},{"c":"","f":3,"k":"w","s":16,"v":5,"p":6},{"c":"","f":3,"k":"w","s":16,"v":5,"p":7},{"c":"","f":3,"k":"w","s":16,"v":5,"p":8},{"c":"","f":3,"k":"e","s":16,"v":5,"p":9}],[{"c":"","f":3,"k":"w","s":16,"v":6,"p":1},{"c":"","f":3,"k":"w","s":16,"v":6,"p":2},{"c":"","f":3,"k":"w","s":16,"v":6,"p":3},{"c":"","f":3,"k":"w","s":16,"v":6,"p":4},{"c":"","f":3,"k":"w","s":16,"v":6,"p":5},{"c":"","f":3,"k":"w","s":16,"v":6,"p":6},{"c":"","f":3,"k":"w","s":16,"v":6,"p":7},{"c":"","f":3,"k":"e","s":16,"v":6,"p":8}]]}}</script>
+<script>
+/* hifz core v3: pure logic, no DOM. Shared by the page and the Node tests. */
+const HC=(()=>{
+const IVL=[1,2,4,7,15,30,60,120];          // review interval (days) per level 0..7
+const MASTER_GAP=30;                        // a pass after >=30 actual days marks mastery
+const dnum=s=>{const[y,m,d]=s.split('-').map(Number);return Math.round(Date.UTC(y,m-1,d)/864e5)};
+const dstr=n=>{const x=new Date(n*864e5);return x.getUTCFullYear()+'-'+String(x.getUTCMonth()+1).padStart(2,'0')+'-'+String(x.getUTCDate()).padStart(2,'0')};
+const fresh=()=>({hfz:false,L:0,due:null,last:null,lastG:null,markD:null,lapses:[],pass:0,weak:false,mastered:false,nG:0});
+const KINDS={mark:1,unmark:1,grade:1,init:1,reset:1};
+function validEvent(e,N){
+  return e&&typeof e.id==='string'&&e.id.length>0&&e.id.length<80&&typeof e.t==='number'&&typeof e.d==='string'&&/^\d{4}-\d\d-\d\d$/.test(e.d)&&KINDS[e.k]&&
+    (e.k==='reset'||(Number.isInteger(e.v)&&e.v>=1&&e.v<=N))&&(e.k!=='grade'||[0,1,2,3].includes(e.g))&&(e.k!=='init'||(Number.isInteger(e.L)&&e.L>=0&&e.L<=7))}
+function sortEv(a,b){return a.t-b.t||(a.id<b.id?-1:a.id>b.id?1:0)}
+/* Replay the whole log into per-ayah state. Grades of one ayah on one day are folded
+   into ONE effective grade (the worst), applied at the time of that day's first grade. */
+function replay(events,N){
+  const st={};for(let v=1;v<=N;v++)st[v]=fresh();
+  const ev=[...events].sort(sortEv);
+  // group grades by ayah+day
+  const firstIdx={},worst={};
+  ev.forEach((e,i)=>{if(e.k==='grade'){const key=e.v+'|'+e.d;if(!(key in firstIdx)){firstIdx[key]=i;worst[key]=e.g}else worst[key]=Math.min(worst[key],e.g)}});
+  ev.forEach((e,i)=>{
+    if(e.k==='reset'){for(let v=1;v<=N;v++)st[v]=fresh();return}
+    const s=st[e.v],D=dnum(e.d);
+    if(e.k==='unmark'){st[e.v]=fresh();return}
+    if(e.k==='mark'){if(!s.hfz){s.hfz=true;s.L=0;s.due=D+1;s.markD=D}return}
+    if(e.k==='init'){s.hfz=true;s.L=e.L;s.due=dnum(e.due||e.d);s.markD=s.markD??(e.md?dnum(e.md):D);s.weak=!!e.weak;if(e.weak){s.lastG=1;s.pass=0}return}
+    if(e.k==='grade'){const key=e.v+'|'+e.d;if(firstIdx[key]!==i)return;applyGrade(s,D,worst[key])}
+  });
+  return st}
+function applyGrade(s,D,g){
+  if(!s.hfz){s.hfz=true;s.L=0;s.due=D;s.markD=D}
+  const gap=s.last!=null?D-s.last:(s.markD!=null?D-s.markD:0);
+  const early=s.due!=null&&D<s.due-IVL[s.L]/2;
+  if(g===3){if(!early)s.L=Math.min(s.L+1,7);s.due=D+IVL[s.L]}
+  else if(g===2){s.due=D+IVL[s.L]}
+  else if(g===1){s.L=Math.max(s.L-1,0);s.due=D+1}
+  else{s.L=Math.max(s.L-2,0);s.due=D+1;s.lapses.push(D)}
+  if(g>=2){s.pass++;if(gap>=MASTER_GAP&&s.L>=5)s.mastered=true;if(s.pass>=2)s.weak=false}
+  else{s.pass=0;s.weak=true;s.mastered=false}
+  s.last=D;s.lastG=g;s.nG++}
+function lapses30(s,T){return s.lapses.filter(x=>x>T-30).length}
+function status(s,T){
+  if(!s.hfz)return'new';
+  if(s.weak||(lapses30(s,T)>=3&&s.pass<2))return'weak';
+  if(s.mastered)return'mem';
+  return'rev'}
+/* Daily plan: review first (priority, capped), then consolidation, then new; no ayah twice. */
+function plan(st,N,T,o){
+  const cap=o.cap||25,newIds=o.newIds||[];
+  const due=[];
+  for(let v=1;v<=N;v++){const s=st[v];if(s.hfz&&s.due!=null&&s.due<=T){
+    const over=T-s.due,w=status(s,T)==='weak';
+    const pr=over/IVL[s.L]*3+(w?2:0)+lapses30(s,T)/2+(7-s.L)/7;
+    due.push({v,pr,over})}}
+  due.sort((a,b)=>b.pr-a.pr||a.v-b.v);
+  const review=due.slice(0,cap).map(x=>x.v).sort((a,b)=>a-b);
+  const taken=new Set(review),dueSet=new Set(due.map(x=>x.v)),newSet=new Set(newIds);
+  const consol=[];
+  for(let v=1;v<=N;v++){const s=st[v];if(s.hfz&&s.markD!=null&&s.markD>T-7&&s.markD<T&&s.L<2&&!dueSet.has(v)&&!newSet.has(v))consol.push(v)}
+  return{review,consol,newIds:newIds.filter(v=>!taken.has(v)),dueCount:due.length,overdue:due.filter(x=>x.over>0).length,
+    maxOver:due.reduce((m,x)=>Math.max(m,x.over),0),deferred:Math.max(0,due.length-cap)}}
+function runs(list){const r=[];[...list].sort((a,b)=>a-b).forEach(n=>{const l=r[r.length-1];if(l&&n===l[1]+1)l[1]=n;else r.push([n,n])});return r}
+/* Per-day log from events (+ time buckets, + ward history). */
+function dayLog(events,timeB,wardHist,N){
+  const days={};const get=d=>days[d]=days[d]||{d,marks:0,grades:0,sum:0,minN:0,minR:0,ward:null};
+  const firstMark={};
+  [...events].sort(sortEv).forEach(e=>{
+    if(e.k==='mark'&&!(e.v in firstMark)){firstMark[e.v]=1;get(e.d).marks++}
+    if(e.k==='unmark'||e.k==='reset'){if(e.k==='reset')for(const k in firstMark)delete firstMark[k];else delete firstMark[e.v]}
+    if(e.k==='grade'){const x=get(e.d);x.grades++;x.sum+=e.g}});
+  for(const d in timeB||{}){const x=get(d);x.minN=Math.round((timeB[d].n||0)/60);x.minR=Math.round((timeB[d].r||0)/60)}
+  for(const d in wardHist||{})get(d);
+  return days}
+
+/* ---------- 3.1 metrics: all computed from the event log ---------- */
+const SCORE=g=>Math.round(g/3*100);           // 0,33,67,100
+/* one effective grade per ayah per day = the worst of that day (same rule as scheduling) */
+function effGrades(events,onlyLink){
+  const m={};[...events].sort(sortEv).forEach(e=>{if(e.k==='reset'){for(const k in m)if(!m[k].kept)m[k].dead=true;return}
+    if(e.k!=='grade'||(onlyLink&&!e.ln))return;const k=e.v+'|'+e.d;if(!m[k]||m[k].dead){m[k]={v:e.v,d:e.d,D:dnum(e.d),g:e.g,from:e.from}}else m[k].g=Math.min(m[k].g,e.g)});
+  return Object.values(m).filter(x=>!x.dead)}
+function rate(list,min){if(list.length<min)return null;const n=list.length;
+  return{n,unaided:Math.round(list.filter(x=>x.g>=2).length/n*100),perf:Math.round(list.reduce((s,x)=>s+SCORE(x.g),0)/n)}}
+function activeDays(events){const a=new Set(),first={};[...events].sort(sortEv).forEach(e=>{
+  if(e.k==='reset'){for(const k in first)delete first[k];return}
+  if(e.k==='grade')a.add(e.d);if(e.k==='mark'&&!(e.v in first)){first[e.v]=e.d;a.add(e.d)}if(e.k==='unmark')delete first[e.v]});
+  return{days:a,first}}
+function streaks(days,T){const D=new Set([...days].map(dnum));let cur=0,t=D.has(T)?T:T-1;while(D.has(t)){cur++;t--}
+  let best=0,run=0,prev=null;[...D].sort((a,b)=>a-b).forEach(x=>{run=(prev!==null&&x===prev+1)?run+1:1;best=Math.max(best,run);prev=x});return{cur,best}}
+/* minimum future reviews, assuming every review passes without hesitation (each mistake adds more) */
+function forecast(st,N,T,days){const out=new Array(days).fill(0);
+  for(let v=1;v<=N;v++){const s=st[v];if(!s.hfz||s.due==null)continue;let L=s.L,d=Math.max(s.due,T);
+    while(d<T+days){out[d-T]++;L=Math.min(L+1,7);d+=IVL[L]}}
+  return out}
+/* difficulty: forget-day x2 + help-day x1 + marked word mistakes. A forgotten day counts once (no lapse double count). */
+function difficulty(events,mkList,N){const sc={};for(let v=1;v<=N;v++)sc[v]={v,forget:0,help:0,marks:0,score:0};
+  effGrades(events).forEach(x=>{if(x.g===0)sc[x.v].forget++;else if(x.g===1)sc[x.v].help++});
+  (mkList||[]).forEach(k=>{const v=+String(k).split(':')[1];if(sc[v])sc[v].marks++});
+  Object.values(sc).forEach(x=>x.score=x.forget*2+x.help+x.marks);
+  return Object.values(sc).filter(x=>x.score>0).sort((a,b)=>b.score-a.score||a.v-b.v)}
+function stats(events,st,N,T,mkList){
+  const c={new:0,rev:0,mem:0,weak:0};let hfz=0;for(let v=1;v<=N;v++){const k=status(st[v],T);c[k]++;if(st[v].hfz)hfz++}
+  const eff=effGrades(events),link=effGrades(events,true);
+  const win=(l,k)=>l.filter(x=>x.D>T-k);
+  const {days,first}=activeDays(events);
+  const act14=[...days].filter(d=>dnum(d)>T-14).length;
+  const new14=Object.values(first).filter(d=>dnum(d)>T-14).length;
+  const avgDaily=act14>=3?new14/act14:null;
+  const remain=N-hfz;let finish=null;
+  if(remain===0)finish='done';else if(avgDaily)finish=T+Math.ceil(remain/avgDaily/(act14/14));
+  const lastLink={};link.sort((a,b)=>a.D-b.D).forEach(x=>lastLink[x.v]=x);
+  return{c,hfz,memPct:Math.round(hfz/N*100),masterPct:Math.round(c.mem/N*100),
+    today:rate(win(eff,1),3),d7:rate(win(eff,7),5),all:rate(eff,5),
+    link:rate(link,5),linkN:link.length,weakLinks:Object.values(lastLink).filter(x=>x.g<=1).map(x=>x.v).sort((a,b)=>a-b),
+    streak:streaks(days,T),act14,new14,avgDaily,finish,
+    hard:difficulty(events,mkList,N).slice(0,10)}}
+return{IVL,MASTER_GAP,dnum,dstr,fresh,replay,applyGrade,status,plan,runs,dayLog,validEvent,sortEv,lapses30,SCORE,effGrades,rate,activeDays,streaks,forecast,difficulty,stats}
+})();
+if(typeof module!=='undefined')module.exports=HC;
+
+</script>
+<script>
+{
+const FONT_BASE='https://cdn.jsdelivr.net/npm/quran-qcf4@1.1.0/fonts-woff2/';
+const M=JSON.parse(document.getElementById('md').textContent);
+const SURA=15,N=99,P0=262,P1=267;
+const UIF=[["Tajawal", "تجوّل: عصري وواضح"], ["Almarai", "المراعي: بسيط ومريح"], ["Cairo", "القاهرة: عريض وقوي"], ["Noto Kufi Arabic", "نوتو كوفي: هندسي"], ["Noto Naskh Arabic", "نوتو نسخ: نسخ تقليدي"], ["IBM Plex Sans Arabic", "آي بي إم بلكس: الحالي"]];
+const $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(3,'0');
+const ar=n=>String(n).replace(/\d/g,c=>'٠١٢٣٤٥٦٧٨٩'[c]);
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const today=()=>ymd(new Date());
+const addDays=(s,k)=>{const[y,m,d]=s.split('-').map(Number);return ymd(new Date(y,m-1,d+k))};
+
+/* verse -> page, words per verse */
+const vPage={},vWords={};
+for(let p=P0;p<=P1;p++)M.pages[p].forEach(l=>l.forEach(w=>{if(w.s===SURA&&w.v){vPage[w.v]=vPage[w.v]||p;if(w.k==='w')vWords[w.v]=(vWords[w.v]||0)+1}}));
+
+/* state v3: event log is the source of truth; ayah state is replayed from it */
+const LS1='hifz15_v1',LS3='hifz15_v3',LSS='hifz15_snaps',DEV=(()=>{try{let d=localStorage.getItem('hifz15_dev');if(!d){d=Math.random().toString(36).slice(2,8);localStorage.setItem('hifz15_dev',d)}return d}catch(e){return 'x'}})();
+const uid4=()=>{try{return crypto.randomUUID()}catch(e){return Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10)}};
+let S={schema:3,settings:{target:5,repeat:3,hide:'words',cue:true,day:null},ev:[],mk:{},time:{},ward:{}};
+function snapshot(why){try{const a=JSON.parse(localStorage.getItem(LSS)||'[]');a.unshift({at:new Date().toISOString(),why,v1:localStorage.getItem(LS1),v3:localStorage.getItem(LS3)});localStorage.setItem(LSS,JSON.stringify(a.slice(0,3)))}catch(e){}}
+function migV1(old){ // v2.x local/remote ayah records -> deterministic init events (same id on every device)
+  const out=[];for(const k in (old||{})){const a=old[k],v=+k;if(!a||!(a.reps||a.hfz)||!(v>=1&&v<=N))continue;
+    const d=a.last||today();const L=Math.max(0,Math.min(7,(a.box||1)-1));
+    out.push({id:'mig-15-'+pad(v),t:Date.parse(d+'T00:00:00')||0,d,k:'init',v,L,due:a.due||addDays(d,1),md:d,weak:!!a.weak,dev:'mig'})}
+  return out}
+try{
+  const x3=JSON.parse(localStorage.getItem(LS3));
+  if(x3&&x3.schema===3)S=Object.assign(S,x3);
+  else{const x1=JSON.parse(localStorage.getItem(LS1));if(x1&&x1.settings){snapshot('ترقية من ٢٫٦');S.settings=x1.settings;S.mk=x1.mk||{};S.ev=migV1(x1.a)}}
+}catch(e){}
+S.settings.pl=S.settings.pl||{rep:3,loop:0,gap:0,spd:1};if(!S.settings.pl.v2){S.settings.pl.loop=0;S.settings.pl.v2=1}
+S.settings.revCap=S.settings.revCap||25;
+let ST={},TD=0;
+function recompute(){TD=HC.dnum(today());ST=HC.replay(S.ev,N)}
+recompute();
+const status=n=>HC.status(ST[n],TD);
+const LBL={new:'لم تُحفظ بعد',rev:'محفوظة',mem:'متقنة',weak:'ضعيفة'};
+const isHfz=n=>ST[n].hfz;
+const GR=[['لم أتذكر',0,'bad'],['تذكرت بمساعدة',1,'bad'],['صحيحة مع تردد',2,'ok'],['صحيحة دون تردد',3,'ok']];
+function modeOf(v){const s=ST[v];if(s.markD===TD)return'new';if(s.markD!=null&&s.markD>TD-7)return'consol';return'review'}
+
+let db=null,uid=null,dbReady=false;
+const sync=t=>$('sync').textContent=t;
+const saveLocal=()=>{try{localStorage.setItem(LS3,JSON.stringify(S))}catch(e){}};
+const col=()=>db.collection('data/users/'+uid);
+let pend=Promise.resolve();
+function q(fn){pend=pend.then(fn).then(()=>sync('محفوظ في حسابك ✓')).catch(()=>sync('محفوظ على هذا الجهاز، وستتم المزامنة لاحقاً'));return pend}
+function persist(key,val){saveLocal();if(!dbReady)return;q(()=>col().doc(key).set(val))}
+async function pushDay(d){ // read-merge-write so no device overwrites another's events
+  const ref=col().doc('ev_'+d);const snap=await ref.get();const have=snap.exists?(snap.data().events||[]):[];
+  const ids=new Set(have.map(e=>e.id));const mine=S.ev.filter(e=>e.d===d&&!ids.has(e.id));
+  if(mine.length)await ref.set({d,events:[...have,...mine]})}
+function addEv(list){const now=Date.now();list.forEach((e,i)=>{e.id=uid4();e.t=now+i;e.d=today();e.dev=DEV;e.s=SURA;S.ev.push(e)});recompute();saveLocal();
+  if(dbReady){const days=new Set(list.map(e=>e.d));days.forEach(d=>q(()=>pushDay(d)))}}
+const saveS=()=>persist('settings',S.settings);
+const saveMk=()=>persist('marks'+SURA,{sura:SURA,w:Object.keys(S.mk)});
+const saveTime=()=>persist('time'+SURA,{sura:SURA,b:S.time,w:S.ward});
+(async()=>{
+  const t=setTimeout(()=>{if(!dbReady)sync('محفوظ على هذا الجهاز فقط')},10000);
+  try{
+    if(typeof claude==='undefined'){clearTimeout(t);sync('محفوظ على هذا الجهاز ✓');return}
+    db=await claude.use('db');const u=await claude.use('user');
+    if(!db||!u){sync('محفوظ على هذا الجهاز فقط');return}
+    uid=await u.id();const snap=await col().get();clearTimeout(t);
+    if(snap.metadata&&snap.metadata.fromCache&&!snap.docs.length){sync('محفوظ على هذا الجهاز فقط');return}
+    const remote={ev:[],days:{},legacy:{},settings:null,mk:null,time:null};
+    for(const d of snap.docs){const v=d.data();
+      if(d.id.startsWith('ev_')){remote.days[d.id.slice(3)]=new Set((v.events||[]).map(e=>e.id));(v.events||[]).forEach(e=>{if(HC.validEvent(e,N))remote.ev.push(e)})}
+      else if(d.id==='settings')remote.settings={...v};else if(d.id==='marks'+SURA)remote.mk=v;else if(d.id==='time'+SURA)remote.time=v;
+      else if(/^a15_\d{3}$/.test(d.id)&&v.n)remote.legacy[v.n]=v}
+    // legacy v2 records on the server become the same deterministic init events
+    const mig=migV1(remote.legacy);
+    const byId=new Map();[...mig,...S.ev,...remote.ev].forEach(e=>{if(!byId.has(e.id)||e.dev!=='mig')byId.set(e.id,e)});
+    remote.ev.forEach(e=>byId.set(e.id,e));
+    S.ev=[...byId.values()];
+    if(remote.settings){const keep=S.settings.pl;const loc=S.settings;S.settings=Object.assign({},loc,remote.settings);S.settings.pl=plDirty?keep:(remote.settings.pl||keep);if(!S.settings.pl.v2){S.settings.pl.loop=0;S.settings.pl.v2=1}S.settings.revCap=S.settings.revCap||25}
+    if(remote.mk)(remote.mk.w||[]).forEach(k=>S.mk[k]=1);
+    if(remote.time&&remote.time.w){for(const d in remote.time.w)if(!S.ward[d])S.ward[d]=remote.time.w[d]}
+    if(remote.time&&remote.time.b){for(const d in remote.time.b){const a=remote.time.b[d],b=S.time[d]||{};S.time[d]={n:Math.max(a.n||0,b.n||0),r:Math.max(a.r||0,b.r||0)}}}
+    recompute();saveLocal();dbReady=true;sync('محفوظ في حسابك ✓');
+    const days=new Set(S.ev.map(e=>e.d));days.forEach(d=>{const have=remote.days[d];if(!have||S.ev.some(e=>e.d===d&&!have.has(e.id)))q(()=>pushDay(d))});
+    saveS();saveMk();saveTime();persist('meta'+SURA,{schema:3,at:new Date().toISOString(),dev:DEV});
+    applyFontTone();loadOpts();paint();if(view==='plan')renderPlan();
+  }catch(e){clearTimeout(t);sync('محفوظ على هذا الجهاز فقط')}
+})();
+
+function todayNew(){const s=S.settings,d=today();
+  if(!s.day||s.day.date!==d){const ids=[];for(let i=1;i<=N&&ids.length<s.target;i++)if(!isHfz(i))ids.push(i);s.day={date:d,ids};S.ward[d]=ids.slice();saveS();saveLocal()}
+  if(!S.ward[d]){S.ward[d]=s.day.ids.slice();saveLocal()}
+  return s.day.ids}
+function dayPlan(){return HC.plan(ST,N,TD,{cap:S.settings.revCap,newIds:todayNew().filter(v=>!isHfz(v))})}
+function dueList(){return dayPlan().review}
+const runs=HC.runs;
+function grade(n,g,m){addEv([{k:'grade',v:n,g,m:m||modeOf(n)}])}
+function markHfz(a,b,on){const l=[];for(let v=a;v<=b;v++){if(on&&!isHfz(v))l.push({k:'mark',v});if(!on&&isHfz(v))l.push({k:'unmark',v})}if(l.length)addEv(l)}
+
+/* active time: counted only while visible and (touched in the last 2 min or audio playing) */
+let lastAct=Date.now();['pointerdown','keydown','touchstart'].forEach(x=>document.addEventListener(x,()=>lastAct=Date.now(),{passive:true}));
+let tSaved=0;setInterval(()=>{if(document.hidden)return;const playing=typeof au!=='undefined'&&!au.paused;if(!playing&&Date.now()-lastAct>120000)return;
+  const d=today(),b=S.time[d]=S.time[d]||{n:0,r:0};let newish=false;for(let v=R.from;v<=R.to;v++)if(!isHfz(v)||ST[v].markD===TD){newish=true;break}
+  b[newish?'n':'r']+=15;saveLocal();if(Date.now()-tSaved>60000){tSaved=Date.now();saveTime()}},15000);
+
+/* fonts */
+const famOf=i=>M.fonts[i];
+async function loadFonts(list){
+  await Promise.all(list.map(async i=>{const f=famOf(i);if(document.fonts&&[...document.fonts].some(x=>x.family===f&&x.status==='loaded'))return;
+    const ff=new FontFace(f,'url('+FONT_BASE+f+(f==='QCF4_QBSML'?'':'_W')+'.woff2)');await ff.load();document.fonts.add(ff)}));
+}
+
+/* page render */
+let page=P0,hide='none',cue=false,rev=new Set(),cur=0,sel=0;
+let R={from:1,to:5};
+const inRange=v=>v>=R.from&&v<=R.to;
+function hidden(w,li,wi){
+  if(TS&&!TS.done){if(w.s!==SURA||!w.v||w.k==='e'||TS.shown||rev.has(w.v+':'+w.p))return false;return testHide(w)}
+  if(hide==='none'||w.s!==SURA||!w.v||w.k==='e'||rev.has(w.v+':'+w.p)||rev.has('v'+w.v))return false;
+  if(cue&&wi===firstWord[li])return false;
+  return hide==='page'||inRange(w.v)}
+let firstWord=[];
+function renderPage(){
+  const L=M.pages[page];firstWord=L.map(l=>l.findIndex(w=>w.k==='w'));
+  const lines=L.map((l,li)=>{
+    const k=l[0].k;
+    if(k==='h')return '<div class="ln hdr" style="font-family:'+famOf(l[0].f)+'">'+l[0].c+'</div>';
+    if(k==='b')return '<div class="ln bas" style="font-family:'+famOf(l[0].f)+'">'+l[0].c+'</div>';
+    return '<div class="ln" data-li="'+li+'">'+l.map((w,wi)=>{
+      const own=w.s===SURA;const key=w.v?w.v+':'+(w.p||0):'';
+      let c='g'+(own?'':' o')+(w.k==='e'?' e':'');
+      if(own&&w.v){if(hidden(w,li,wi)&&w.k!=='q')c+=' h';if(w.v===cur)c+=' cur';else if(w.v===sel)c+=' sel';if(S.mk[SURA+':'+key])c+=' mk'}
+      return '<span class="'+c+'" style="font-family:'+famOf(w.f)+'"'+(own&&w.v?' data-v="'+w.v+'" data-p="'+(w.p||0)+'" data-k="'+w.k+'"':'')+'>'+w.c+'</span>'}).join('')+'</div>'}).join('');
+  $('page').innerHTML=lines;
+  $('pLbl').textContent='صفحة '+ar(page)+' · الجزء '+ar(14);
+  $('pgno').textContent=ar(page);
+  $('pPrev').disabled=page<=P0;$('pNext').disabled=page>=P1;
+  fit();
+}
+function fit(){
+  const pg=$('page'),W=pg.clientWidth;if(!W)return;
+  pg.style.fontSize='100px';let mx=0;const nat=[];
+  pg.querySelectorAll('.ln[data-li]').forEach(l=>{l.style.justifyContent='flex-start';let w=0;for(const s of l.children)w+=s.getBoundingClientRect().width;nat.push([l,w]);mx=Math.max(mx,w)});
+  const fs=Math.floor(W/mx*100*0.995*100)/100;pg.style.fontSize=fs+'px';
+  nat.forEach(([l,w])=>{l.style.justifyContent='';l.classList.toggle('c',w<mx*0.72)});
+}
+let fitT;const ro=new ResizeObserver(()=>{clearTimeout(fitT);fitT=setTimeout(fit,60)});ro.observe($('pin'));
+async function showPage(p){page=Math.max(P0,Math.min(P1,p));const fl=new Set();M.pages[page].forEach(l=>l.forEach(w=>fl.add(w.f)));
+  $('page').classList.remove('ready');$('load').hidden=false;
+  try{await loadFonts([...fl])}catch(e){$('load').textContent='تعذر تحميل خط المصحف. تحقق من الاتصال ثم أعد فتح الصفحة.';return}
+  $('load').hidden=true;renderPage();$('page').classList.add('ready');
+  [P0,P1].forEach(()=>{});const nx=new Set();[page-1,page+1].forEach(q=>{if(M.pages[q])M.pages[q].forEach(l=>l.forEach(w=>nx.add(w.f)))});loadFonts([...nx]).catch(()=>{});
+}
+function paint(){renderPage();todayLine()}
+function progBox(){let h=0;for(let i=1;i<=N;i++)if(isHfz(i))h++;const ids=todayNew(),td=ids.filter(isHfz).length;
+  $('prog').innerHTML='<div class="nums"><span>حفظت <b>'+ar(h)+'</b> من '+ar(N)+' آية</span><span>المتبقي <b>'+ar(N-h)+'</b></span></div><div class="bar"><i class="s-mem" style="width:'+(h/N*100)+'%"></i></div><div class="sub">ورد اليوم: '+ar(td)+' من '+ar(ids.length)+' آيات · '+ar(Math.round(h/N*100))+'٪ من السورة</div>';
+  const all=[...Array(R.to-R.from+1)].every((_,i)=>isHfz(R.from+i));const b=$('doneR');b.textContent=all?'↺ إلغاء تعليم حفظ المقطع ('+ar(R.from)+'–'+ar(R.to)+')':'✓ تم حفظ الآيات '+ar(R.from)+' إلى '+ar(R.to);b.dataset.on=all?'0':'1';b.className=all?'btn done undo':'btn done'}
+function todayLine(){progBox();const ids=todayNew(),P=dayPlan();
+  $('todayLine').textContent=(ids.length?'ورد اليوم: الآيات '+ar(ids[0])+' إلى '+ar(ids[ids.length-1]):'أتممت السورة')+' · مراجعة '+ar(P.review.length)+(P.overdue?' (متأخرة '+ar(P.overdue)+')':'')+' · تثبيت '+ar(P.consol.length)+' · جديد '+ar(P.newIds.length);
+  if(P.dueCount>20){const w=document.createElement('div');w.className='warn';w.textContent='تنبيه: '+ar(P.dueCount)+' آية مستحقة للمراجعة'+(P.deferred?'، أُجّل منها '+ar(P.deferred)+' حسب الأولوية':'')+'. ركّز على المراجعة قبل الجديد.';$('todayLine').appendChild(w)}}
+
+/* selection and range */
+function opts(sel,arr,v){sel.innerHTML=arr.map(x=>'<option value="'+x+'"'+(+x===+v?' selected':'')+'>'+(x===0?'بلا توقف ∞':ar(x))+'</option>').join('')}
+function setRange(a,b,jump){R.from=Math.min(a,b);R.to=Math.max(a,b);$('rFrom').value=R.from;$('rTo').value=R.to;rev=new Set();
+  if(jump&&(vPage[R.from]<page||vPage[R.from]>page||!onPage(R.from)))showPage(vPage[R.from]);else paint();
+  $('pstat').textContent='المقطع: الآيات '+ar(R.from)+' إلى '+ar(R.to)+' ('+ar(R.to-R.from+1)+' آيات)';if(Pl)start();progBox()}
+const onPage=v=>M.pages[page].some(l=>l.some(w=>w.s===SURA&&w.v===v));
+function loadOpts(){const all=[...Array(N)].map((_,i)=>i+1);opts($('rFrom'),all,R.from);opts($('rTo'),all,R.to);
+  const pl=S.settings.pl;opts($('oRep'),[1,2,3,4,5,6,7,8,10,12,15,20],pl.rep);opts($('oLrep'),[1,2,3,4,5,7,10],pl.lrep||2);$('oCum').value=pl.cum||'0';$('oLrep').disabled=!pl.cum;opts($('oLoop'),[1,2,3,5,10],pl.loop||1);$('oGap').value=pl.gap;$('oSpd').value=pl.spd;
+  $('cue').setAttribute('aria-pressed',cue);paintLoop()}
+let plDirty=false;['oRep','oLoop','oGap','oSpd','oCum','oLrep'].forEach(id=>$(id).addEventListener('change',()=>{plDirty=true;const pl=S.settings.pl;pl.cum=$('oCum').value==='0'?0:$('oCum').value;pl.lrep=+$('oLrep').value;$('oLrep').disabled=!pl.cum;pl.rep=+$('oRep').value;pl.loop=+$('oLoop').value;pl.gap=+$('oGap').value;pl.spd=+$('oSpd').value;au.playbackRate=pl.spd;if(Pl){Pl.rep=pl.rep;Pl.loop=loopN();if(Pl.k>Pl.rep)Pl.k=Pl.rep;status2()}saveS()}));
+$('rFrom').addEventListener('change',()=>setRange(+$('rFrom').value,Math.max(+$('rFrom').value,+$('rTo').value),true));
+$('rTo').addEventListener('change',()=>setRange(Math.min(+$('rFrom').value,+$('rTo').value),+$('rTo').value,false));
+document.querySelector('.pre').addEventListener('click',e=>{const b=e.target.closest('[data-pre]');if(!b)return;const k=b.dataset.pre;
+  if(k==='ward'){const ids=todayNew();if(ids.length)setRange(ids[0],ids[ids.length-1],true)}
+  else if(k==='page'){const vs=[];M.pages[page].forEach(l=>l.forEach(w=>{if(w.s===SURA&&w.v)vs.push(w.v)}));if(vs.length)setRange(Math.min(...vs),Math.max(...vs),false)}
+  else setRange(1,N,true)});
+
+/* hide tools */
+document.querySelectorAll('[data-hide]').forEach(b=>b.addEventListener('click',()=>{hide=b.dataset.hide;rev=new Set();document.querySelectorAll('[data-hide]').forEach(x=>x.setAttribute('aria-pressed',x===b));paint()}));
+$('cue').addEventListener('click',()=>{cue=!cue;$('cue').setAttribute('aria-pressed',cue);paint()});
+$('nextW').addEventListener('click',()=>{const L=M.pages[page];for(let li=0;li<L.length;li++)for(let wi=0;wi<L[li].length;wi++){const w=L[li][wi];if(w.s===SURA&&w.v&&w.k!=='q'&&hidden(w,li,wi)){rev.add(w.v+':'+w.p);paint();return}}});
+
+/* page nav + swipe */
+$('pPrev').onclick=()=>showPage(page-1);$('pNext').onclick=()=>showPage(page+1);
+let tx=null;$('pin').addEventListener('touchstart',e=>{tx=e.touches[0].clientX},{passive:true});
+$('pin').addEventListener('touchend',e=>{if(tx===null)return;const dx=e.changedTouches[0].clientX-tx;tx=null;if(Math.abs(dx)>60)showPage(page+(dx>0?1:-1))});
+
+/* tap on page */
+let selA=null;
+$('page').addEventListener('click',e=>{const g=e.target.closest('.g[data-v]');if(!g)return;const v=+g.dataset.v,p=+g.dataset.p;
+  if(g.classList.contains('h')){rev.add(v+':'+p);paint();return}
+  if(hide!=='none'&&g.dataset.k==='e'&&!rev.has('v'+v)){rev.add('v'+v);paint();return}
+  sel=v;paint();openAct(v,p,g.dataset.k)});
+function openAct(v,p,k){
+  const s=ST[v];$('actT').textContent='الآية '+ar(v)+' · '+LBL[status(v)]+(s.hfz?' · المستوى '+ar(s.L)+(s.due!=null?' · المراجعة '+HC.dstr(s.due):''):'');
+  const mk=S.mk[SURA+':'+v+':'+p];
+  $('actB').innerHTML='<button class="btn pri" data-a="one">استمع لها</button><button class="btn" data-a="from">بداية المقطع</button><button class="btn" data-a="to">نهاية المقطع</button>'+
+   (k==='w'?'<button class="btn" data-a="mk">'+(mk?'إزالة علامة الخطأ':'علّم الكلمة كخطأ')+'</button>':'')+
+   (isHfz(v)?'<button class="btn" data-a="unh">إلغاء تعليم الحفظ</button>':'<button class="btn ok" data-a="hfz">✓ تم حفظها</button>')+'<button class="btn" data-a="x">إغلاق</button>'+
+   '<div class="gl">قيّم تسميعك لهذه الآية:</div><div class="g4">'+GR.map(([l,g,c])=>'<button class="btn '+c+'" data-a="g'+g+'">'+l+'</button>').join('')+'</div>';
+  $('actB').onclick=null;$('act').classList.add('on');$('act').dataset.v=v;$('act').dataset.p=p}
+$('actB').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||$('actB').onclick)return;const v=+$('act').dataset.v,p=+$('act').dataset.p,a=b.dataset.a;
+  $('act').classList.remove('on');
+  if(a==='one'){setRange(v,v,false);start()}
+  else if(a==='from')setRange(v,Math.max(v,R.to),false);
+  else if(a==='to')setRange(Math.min(R.from,v),v,false);
+  else if(a==='mk'){const k=SURA+':'+v+':'+p;if(S.mk[k])delete S.mk[k];else S.mk[k]=1;saveMk();paint()}
+  else if(a==='hfz'||a==='unh'){markHfz(v,v,a==='hfz');todayLine();$('pstat').textContent=a==='hfz'?'سُجّلت الآية '+ar(v)+' محفوظة.':'أُلغي تعليم حفظ الآية '+ar(v)+'.'}
+  else if(/^g[0-3]$/.test(a)){const g=+a[1];grade(v,g);paint();$('pstat').textContent='سُجّلت الآية '+ar(v)+': '+GR[g][0]+'. المراجعة القادمة: '+HC.dstr(ST[v].due)+'.'}
+  sel=0;paint()});
+
+/* range grader: 4 grades per ayah; recitation of a connected range also feeds the linking metric */
+function rangeGrader(a,b,mode,done){const sel2={};
+  $('actT').textContent='قيّم الآيات '+ar(a)+' إلى '+ar(b)+' ثم احفظ';
+  const draw=()=>{let h='<div class="glist">';for(let v=a;v<=b;v++)h+='<div class="grow"><b>'+ar(v)+'</b>'+GR.map(([l,g,c])=>'<button class="gb '+(sel2[v]===g?'on '+c:'')+'" data-gv="'+v+'" data-gg="'+g+'">'+l+'</button>').join('')+'</div>';
+    const n=Object.keys(sel2).length;
+    $('actB').innerHTML=h+'</div><button class="btn sm" data-g="all3">الكل: صحيحة دون تردد</button><button class="btn ok" data-g="save"'+(n?'':' disabled')+'>حفظ التقييم ('+ar(n)+')</button><button class="btn" data-g="x">إلغاء</button>'};
+  draw();$('act').classList.add('on');
+  $('actB').onclick=e=>{const gb=e.target.closest('[data-gv]');if(gb){sel2[+gb.dataset.gv]=+gb.dataset.gg;draw();return}
+    const bt=e.target.closest('[data-g]');if(!bt)return;const g=bt.dataset.g;
+    if(g==='x'){$('act').classList.remove('on');$('actB').onclick=null;return}
+    if(g==='all3'){for(let v=a;v<=b;v++)sel2[v]=3;draw();return}
+    if(g==='save'){const l=Object.keys(sel2).map(v=>{v=+v;const x={k:'grade',v,g:sel2[v],m:mode||modeOf(v)};if(v>a&&sel2[v-1]!==undefined){x.ln=1;x.from=v-1}return x});addEv(l);$('act').classList.remove('on');$('actB').onclick=null;
+      const cnt=[0,0,0,0];l.forEach(x=>cnt[x.g]++);
+      $('pstat').textContent='حُفظ تقييم '+ar(l.length)+' آيات: دون تردد '+ar(cnt[3])+' · مع تردد '+ar(cnt[2])+' · بمساعدة '+ar(cnt[1])+' · لم أتذكر '+ar(cnt[0])+'.';paint();if(done)done(l);return}};
+}
+$('grade').onclick=()=>rangeGrader(R.from,R.to,null,null);
+
+/* self tests */
+let TS=null;
+const TNAME={c:'إكمال الآية',n:'الآية التالية',h:'الآيات كثيرة الخطأ',r:'عشوائي',s:'المقطع كاملاً'},TMODE={c:'t1',n:'t2',h:'t3',r:'t4',s:'t5'};
+function pickW(pool,n,wf){const a=pool.slice(),out=[];while(a.length&&out.length<n){const w=a.map(wf),sum=w.reduce((x,y)=>x+y,0);let r=Math.random()*sum,i=0;while(i<a.length-1&&(r-=w[i])>0)i++;out.push(a.splice(i,1)[0])}return out}
+function testPool(type,n){const mem=[];for(let v=1;v<=N;v++)if(isHfz(v))mem.push(v);
+  if(type==='c')return pickW(mem.filter(v=>(vWords[v]||0)>=3),n,v=>8-ST[v].L);
+  if(type==='n')return pickW(mem.filter(v=>v<N&&isHfz(v+1)&&vPage[v+1]===vPage[v]),n,v=>8-ST[v+1].L);
+  if(type==='h')return HC.difficulty(S.ev,Object.keys(S.mk),N).slice(0,10).map(x=>x.v);
+  if(type==='r')return pickW(mem,n,()=>1);
+  if(type==='s')return[R.from];return[]}
+const keepN=v=>{const n=vWords[v]||0;return Math.min(n-1,Math.max(2,Math.ceil(n/3)))};
+function testHide(w){const v=TS.q[TS.i],p=w.p||0;
+  if(TS.type==='c')return w.v===v&&p>keepN(v);
+  if(TS.type==='n')return w.v===v+1;
+  if(TS.type==='h')return w.v===v;
+  if(TS.type==='r')return w.v===v&&p>1;
+  return inRange(w.v)}
+const tgt=()=>TS.type==='n'?TS.q[TS.i]+1:TS.q[TS.i];
+function startTest(type,list){const q=list||testPool(type,S.settings.tN||10);
+  if(!q.length)return false;
+  stop();TS={type,q,i:0,res:[],shown:false,done:false};setView('mus');testItem();return true}
+function testItem(){rev=new Set();TS.shown=false;const v=TS.q[TS.i];sel=TS.type==='s'?0:tgt();
+  const p=TS.type==='s'?vPage[R.from]:vPage[v];if(p!==page)showPage(p);else paint();drawT();$('tbar').scrollIntoView({block:'start'})}
+function helpN(){let n=0;const lo=TS.type==='s'?R.from:tgt(),hi=TS.type==='s'?R.to:tgt();rev.forEach(k=>{const v=+String(k).split(':')[0];if(v>=lo&&v<=hi&&!String(k).startsWith('v'))n++});return n}
+function drawT(){const b=$('tbar');b.hidden=false;
+  if(TS.done){const r=TS.res,n=r.length,weak=r.filter(x=>x.g<=1).map(x=>x.v);
+    b.innerHTML='<h2>نتيجة اختبار '+TNAME[TS.type]+'</h2>'+(n?'<p class="sub">عدد الآيات: '+ar(n)+' · متوسط الدرجة: '+fmt1(r.reduce((s,x)=>s+x.g,0)/n)+' من ٣ · مؤشر الأداء: '+ar(Math.round(r.reduce((s,x)=>s+HC.SCORE(x.g),0)/n))+'٪ · دون مساعدة: '+ar(Math.round(r.filter(x=>x.g>=2).length/n*100))+'٪</p>'+
+      (weak.length?'<p class="sub">احتاجت مساعدة: الآيات '+weak.map(ar).join('، ')+'.</p>':'<p class="sub">لا آية احتاجت مساعدة. أحسنت.</p>'):'<p class="sub">لم تُقيَّم أي آية.</p>')+
+      '<div class="chips">'+(weak.length&&TS.type!=='s'?'<button class="btn pri" data-t="again">أعد الضعيفة ('+ar(weak.length)+')</button>':'')+'<button class="btn" data-t="close">إغلاق</button></div>';return}
+  const v=TS.q[TS.i],T2=TS.type;
+  const ins={c:'أكمل الآية '+ar(v)+' غيباً، ثم اكشفها.',n:'اقرأ الآية '+ar(v)+' ثم تلُ الآية '+ar(v+1)+' غيباً، ثم اكشفها.',h:'سمّع الآية '+ar(v)+' غيباً، ثم اكشفها.',r:'الآية '+ar(v)+': ظاهر أول كلمة فقط. سمّعها ثم اكشفها.',s:'سمّع الآيات '+ar(R.from)+' إلى '+ar(R.to)+' متصلة، ثم اكشفها وقيّم كل آية.'}[T2];
+  b.innerHTML='<h2>اختبر نفسي: '+TNAME[T2]+(T2==='s'?'':' · '+ar(TS.i+1)+' من '+ar(TS.q.length))+'</h2><p class="sub">'+ins+' المس أي كلمة مخفية لكشفها وحدها (تُحسب مساعدة).</p>'+
+   (TS.shown?'<div class="g4">'+GR.map(([l,g,c])=>'<button class="btn '+c+'" data-t="g'+g+'">'+l+'</button>').join('')+'</div>':'<div class="chips"><button class="btn pri" data-t="show">اكشف</button></div>')+
+   '<div class="chips" style="margin-top:6px"><button class="btn sm" data-t="skip"'+(T2==='s'?' hidden':'')+'>تخطَّ</button><button class="btn sm" data-t="end">إنهاء الاختبار</button></div>'}
+function gradeTest(g){const v=tgt(),x={k:'grade',v,g,m:TMODE[TS.type],h:helpN()};if(TS.type==='n'){x.ln=1;x.from=v-1}addEv([x]);TS.res.push({v,g});nextItem()}
+function nextItem(){TS.i++;if(TS.i<TS.q.length)testItem();else{TS.done=true;rev=new Set();paint();drawT()}}
+function closeTest(){TS=null;$('tbar').hidden=true;rev=new Set();sel=0;paint()}
+$('tbar').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b||!TS)return;const k=b.dataset.t;
+  if(k==='show'){TS.shown=true;paint();drawT();if(TS.type==='s')rangeGrader(R.from,R.to,'t5',l=>{TS.res=l.map(x=>({v:x.v,g:x.g}));TS.done=true;paint();drawT()});return}
+  if(/^g[0-3]$/.test(k)){gradeTest(+k[1]);return}
+  if(k==='skip'){nextItem();return}
+  if(k==='end'){TS.done=true;rev=new Set();paint();drawT();return}
+  if(k==='again'){const w=TS.res.filter(x=>x.g<=1).map(x=>TS.type==='n'?x.v-1:x.v);startTest(TS.type,w);return}
+  if(k==='close')closeTest()});
+$('act').addEventListener('click',e=>{if(e.target===$('act')){$('act').classList.remove('on');$('actB').onclick=null}});
+
+/* audio engine */
+const au=$('au');let Pl=null,gapT=null;
+function cumSteps(){const pl=S.settings.pl,st=[];for(let v=R.from;v<=R.to;v++){st.push({a:v,b:v,n:pl.rep,t:'one'});if(v>R.from)st.push({a:pl.cum==='3'?Math.max(R.from,v-2):R.from,b:v,n:pl.lrep||2,t:'link'})}return st}
+function start(){stop();const pl=S.settings.pl;Pl={v:R.from,k:1,c:1,rep:pl.rep,loop:loopN(),cum:pl.cum&&R.to>R.from?cumSteps():null,si:0,pass:1};au.playbackRate=pl.spd;$('stop').disabled=false;$('play').textContent='❚❚ إيقاف مؤقت';playCur()}
+function playCur(){const v=Pl.v;cur=v;if(vPage[v]!==page&&!onPage(v))showPage(vPage[v]).then(()=>{});else paint();
+  au.src='audio/0'+SURA+pad(v)+'.mp3';au.playbackRate=S.settings.pl.spd;au.play().catch(()=>{$('pstat').textContent='اضغط تشغيل للمتابعة (المتصفح أوقف الصوت).';pauseUI()});status2()}
+function status2(){if(!Pl)return;if(Pl.cum){const s=Pl.cum[Pl.si];$('pstat').textContent='تراكمي '+ar(Pl.si+1)+' من '+ar(Pl.cum.length)+' · '+(s.t==='one'?'الآية '+ar(Pl.v)+' منفردة · المرة '+ar(Pl.pass)+' من '+ar(s.n):'ربط الآيات '+ar(s.a)+' إلى '+ar(s.b)+' · المرة '+ar(Pl.pass)+' من '+ar(s.n)+' · الآية '+ar(Pl.v));return}$('pstat').textContent='الآية '+ar(Pl.v)+' · التكرار '+ar(Pl.k)+' من '+ar(Pl.rep)+(Pl.loop===0?' · الدورة '+ar(Pl.c)+' (بلا توقف)':Pl.loop>1?' · الدورة '+ar(Pl.c)+' من '+ar(Pl.loop):'')}
+au.addEventListener('ended',()=>{if(!Pl)return;const g=S.settings.pl.gap,ms=g<0?(au.duration||3)*1000/S.settings.pl.spd:g*1000;
+  if(ms>0){$('pstat').textContent='ردّد الآية '+ar(Pl.v)+' الآن…';gapT=setTimeout(advance,ms)}else advance()});
+au.addEventListener('error',()=>{if(Pl){$('pstat').textContent='تعذر تحميل صوت الآية '+ar(Pl.v)+'.';stop()}});
+const loopN=()=>S.settings.loopOn===false?S.settings.pl.loop||1:0;
+function advance(){if(!Pl)return;const pl=S.settings.pl;Pl.rep=pl.rep;Pl.loop=loopN();
+  if(Pl.cum){const s=Pl.cum[Pl.si];
+    if(Pl.v<s.b)Pl.v++;else if(Pl.pass<s.n){Pl.pass++;Pl.v=s.a}
+    else if(Pl.si<Pl.cum.length-1){Pl.si++;Pl.pass=1;Pl.v=Pl.cum[Pl.si].a}
+    else{Pl.cum=null;if(Pl.loop===0){Pl.v=R.from;Pl.k=1;Pl.c=1}else{stop();$('pstat').textContent='انتهى الحفظ التراكمي للآيات '+ar(R.from)+' إلى '+ar(R.to)+'. سمّع غيباً ثم اضغط «قيّم تسميعي».';return}}
+    playCur();return}
+  if(Pl.k<Pl.rep){Pl.k++}else{Pl.k=1;if(Pl.v<R.to)Pl.v++;else if(Pl.loop===0||Pl.c<Pl.loop){Pl.c++;Pl.v=R.from}else{const done=R.to-R.from+1;stop();$('pstat').textContent='انتهى المقطع ('+ar(done)+' آيات). سمّع غيباً ثم اضغط «قيّم تسميعي».';return}}
+  playCur()}
+function pauseUI(){$('play').textContent='▶ متابعة'}
+function stop(){clearTimeout(gapT);au.pause();Pl=null;cur=0;$('stop').disabled=true;$('play').textContent='▶ تشغيل';paint()}
+$('play').onclick=()=>{if(!Pl)return start();if(au.paused){au.play().catch(()=>{});$('play').textContent='❚❚ إيقاف مؤقت'}else{clearTimeout(gapT);au.pause();pauseUI()}};
+$('stop').onclick=stop;
+$('doneR').onclick=()=>{const on=$('doneR').dataset.on==='1';markHfz(R.from,R.to,on);todayLine();paint();$('pstat').textContent=on?'أحسنت! سُجّلت الآيات '+ar(R.from)+' إلى '+ar(R.to)+' محفوظة، وستظهر للمراجعة غداً.':'أُلغي تعليم الحفظ للآيات '+ar(R.from)+' إلى '+ar(R.to)+'.'};
+function paintLoop(){const on=S.settings.loopOn!==false;$('loopB').setAttribute('aria-pressed',on);$('loopB').textContent='🔁 تكرار مستمر: '+(on?'يعمل':'متوقف');$('oLoop').disabled=on}
+$('loopB').onclick=()=>{S.settings.loopOn=S.settings.loopOn===false;if(Pl){Pl.loop=loopN();status2()}paintLoop();saveS()};
+
+/* plan view */
+let view='mus';
+function setView(v){view=v;[['mus','vM'],['plan','vP'],['stats','vS']].forEach(([s,b])=>{$(s).hidden=v!==s;$(b).setAttribute('aria-pressed',v===s);$(b).className='btn'+(v===s?' pri':'')});
+  if(v==='plan')renderPlan();else if(v==='stats')renderStats();else showPage(page);scrollTo(0,0)}
+$('vM').onclick=()=>setView('mus');$('vP').onclick=()=>setView('plan');$('vS').onclick=()=>setView('stats');
+$('testB').onclick=()=>{setView('plan');const c=$('tcard');if(c)c.scrollIntoView({block:'start'})};
+function exportObj(){return{app:'hifz-15',schema:3,exportedAt:new Date().toISOString(),events:S.ev,mk:Object.keys(S.mk),settings:S.settings,time:S.time,ward:S.ward}}
+function wardDone(d){const w=S.ward[d];if(!w||!w.length)return null;const D=HC.dnum(d);const mk={};
+  [...S.ev].sort(HC.sortEv).forEach(e=>{if(HC.dnum(e.d)>D)return;if(e.k==='reset')for(const k in mk)delete mk[k];else if(e.k==='mark'||e.k==='init'||e.k==='grade')mk[e.v]=1;else if(e.k==='unmark')delete mk[e.v]});
+  return w.every(v=>mk[v])}
+const NA='بيانات غير كافية';
+const fmt1=x=>ar(x.toFixed(1)).replace('.','٫');
+function renderPlan(){
+  const c={new:0,rev:0,mem:0,weak:0};for(let i=1;i<=N;i++)c[status(i)]++;
+  const ids=todayNew(),P=dayPlan(),s=S.settings;
+  let h='<div class="card"><h2>حالة السورة</h2><div class="stats">'+[['mem','متقنة','mem'],['rev','محفوظة','rev'],['weak','ضعيفة','weak'],['new','لم تُحفظ','mute']].map(([k,l,col])=>'<div><b style="color:var(--'+col+')">'+ar(c[k])+'</b><span>'+l+'</span></div>').join('')+'</div>'+
+  '<div class="bar">'+['mem','rev','weak'].map(k=>'<i class="s-'+k+'" style="width:'+(c[k]/N*100)+'%"></i>').join('')+'</div>'+
+  '<p class="sub">مستحقة اليوم: '+ar(P.dueCount)+' · متأخرة: '+ar(P.overdue)+(P.maxOver?' (أقدمها '+ar(P.maxOver)+' يوماً)':'')+'</p>'+
+  '<div class="chips">'+[...Array(N)].map((_,i)=>'<button class="chip s-'+status(i+1)+'" data-go="'+(i+1)+'" aria-label="الآية '+(i+1)+'">'+ar(i+1)+'</button>').join('')+'</div>'+
+  '<div class="legend">'+['new','rev','mem','weak'].map(k=>'<span><i class="s-'+k+'"></i>'+LBL[k]+'</span>').join('')+'</div>'+
+  '<p class="sub">المتقنة: وصلت المستوى ٥ ونجح تسميعها دون مساعدة بعد فاصل ٣٠ يوماً على الأقل. المس أي آية لفتحها.</p></div>';
+  // today's plan
+  const runHtml=(list,kind,btn)=>'<div class="runs">'+runs(list).map(([a,b])=>'<div class="run"><span>الآيات '+ar(a)+(a!==b?' إلى '+ar(b):'')+' · صفحة '+ar(vPage[a])+'</span><button class="btn sm pri" data-run="'+a+'-'+b+'-'+kind+'">'+btn+'</button></div>').join('')+'</div>';
+  h+='<div class="card"><h2>خطة اليوم</h2>'+(P.dueCount>20?'<div class="warn">'+ar(P.dueCount)+' آية مستحقة'+(P.deferred?'، عُرض منها '+ar(P.review.length)+' والباقي ('+ar(P.deferred)+') يُؤجَّل حسب الأولوية':'')+'. الحفظ الجديد غير موقوف، لكن الأولوية للمراجعة.</div>':'')+
+   '<h3>١. المراجعة ('+ar(P.review.length)+')</h3>'+(P.review.length?runHtml(P.review,'range','سمّع غيباً'):'<p class="sub">لا مراجعة مستحقة الآن.</p>')+
+   '<h3>٢. التثبيت ('+ar(P.consol.length)+')</h3>'+(P.consol.length?'<p class="sub">آيات حُفظت خلال الأسبوع الماضي وغير مستحقة اليوم.</p>'+runHtml(P.consol,'range','سمّع'):'<p class="sub">لا آيات للتثبيت.</p>')+
+   '<h3>٣. الجديد ('+ar(P.newIds.length)+')</h3>'+(ids.length?'<p class="sub">ورد اليوم: الآيات '+ar(ids[0])+' إلى '+ar(ids[ids.length-1])+'.</p><div class="chips"><button class="btn pri" data-run="'+ids[0]+'-'+ids[ids.length-1]+'-none">احفظ في المصحف</button><button class="btn" data-more="1">أضف '+ar(s.target)+' آيات</button></div>':'<p class="sub">أتممت حفظ السورة. واصل المراجعة.</p>')+
+   '<p class="sub" style="margin-top:8px">التقييم: دون تردد يرفع المستوى درجة واحدة؛ مع تردد يبقيه؛ بمساعدة يخفضه درجة ويعيدها غداً؛ لم أتذكر يخفضه درجتين ويعيدها غداً. تكرار التسميع في اليوم نفسه يُسجَّل كله، ويُعتمد أسوأ تقييم مرة واحدة. الفواصل: ١، ٢، ٤، ٧، ١٥، ٣٠، ٦٠، ١٢٠ يوماً.</p></div>';
+  h+='<div class="card" id="tcard"><h2>اختبر نفسي</h2><p class="sub">تعمل على صفحة المصحف نفسها، وكل نتيجة تُسجَّل وتؤثر في موعد المراجعة بالقواعد نفسها.</p>'+
+   '<label class="f">عدد الآيات في الاختبار<select id="sTN">'+[5,10,15,20].map(v=>'<option value="'+v+'"'+(v===(s.tN||10)?' selected':'')+'>'+ar(v)+'</option>').join('')+'</select></label>'+
+   [['c','إكمال الآية','أول ثلث الآية ظاهر، وتكمل الباقي'],['n','الآية التالية','آية ظاهرة، وتتلو التي بعدها (يقيس الربط)'],['h','الآيات كثيرة الخطأ','أعلى ١٠ آيات في نقاط الصعوبة'],['r','عشوائي','رقم الآية وأول كلمة فقط'],['s','المقطع كاملاً','المقطع المختار الآن: الآيات '+ar(R.from)+' إلى '+ar(R.to)]].map(([k,l,d])=>'<div class="run"><span><b>'+l+'</b><br><small>'+d+'</small></span><button class="btn sm pri" data-test="'+k+'">ابدأ</button></div>').join('')+'<p class="sub" id="tmsg"></p></div>';
+  // log
+  const L=HC.dayLog(S.ev,S.time,S.ward,N),T=today();
+  let rows='',wk={act:0,ward:0,wardN:0,g:0,sum:0,min:0,marks:0};
+  for(let k=0;k<14;k++){const d=addDays(T,-k),x=L[d]||{marks:0,grades:0,sum:0,minN:0,minR:0};const mins=x.minN+x.minR,act=x.marks>0||x.grades>0,wd=wardDone(d);
+    if(k<7){if(act)wk.act++;if(wd!==null){wk.wardN++;if(wd)wk.ward++}wk.g+=x.grades;wk.sum+=x.sum;wk.min+=mins;wk.marks+=x.marks}
+    rows+='<tr><td>'+ar(d.slice(5).replace('-','/'))+'</td><td>'+ar(x.marks)+'</td><td>'+ar(x.grades)+'</td><td>'+(x.grades?fmt1(x.sum/x.grades):'<small>'+NA+'</small>')+'</td><td>'+ar(mins)+'</td><td>'+(act?'✓':'·')+'</td><td>'+(wd===null?'·':wd?'✓':'✗')+'</td></tr>'}
+  h+='<div class="card"><h2>ملخص الأسبوع</h2><div class="stats">'+
+   '<div><b>'+ar(wk.act)+'/٧</b><span>الالتزام اليومي</span></div>'+
+   '<div><b>'+(wk.wardN?ar(wk.ward)+'/'+ar(wk.wardN):'—')+'</b><span>'+(wk.wardN?'إتمام الورد':NA)+'</span></div>'+
+   '<div><b>'+ar(wk.g)+'</b><span>تسميعات</span></div>'+
+   '<div><b>'+(wk.g>=3?fmt1(wk.sum/wk.g):'—')+'</b><span>'+(wk.g>=3?'متوسط التقييم من ٣':NA)+'</span></div></div>'+
+   '<p class="sub">آيات جديدة: '+ar(wk.marks)+' · دقائق: '+ar(wk.min)+'. الالتزام: يوم فيه تقييم أو آية جديدة. إتمام الورد: تم تعليم كل آيات ورد ذلك اليوم محفوظة.</p></div>';
+  h+='<div class="card"><h2>سجل ١٤ يوماً</h2><div style="overflow:auto"><table class="lg"><tr><th>اليوم</th><th>جديد</th><th>تسميع</th><th>المتوسط</th><th>دقائق</th><th>التزام</th><th>الورد</th></tr>'+rows+'</table></div><p class="sub">السجل محفوظ كاملاً دون حذف تلقائي.</p></div>';
+  // marks
+  const mks=Object.keys(S.mk).map(k=>+k.split(':')[1]);
+  h+='<div class="card"><h2>علامات الأخطاء</h2>'+(mks.length?'<p class="sub">'+ar(mks.length)+' كلمات معلّمة في الآيات: '+[...new Set(mks)].sort((a,b)=>a-b).map(ar).join('، ')+'.</p><button class="btn sm" data-clrmk="1">مسح كل العلامات</button>':'<p class="sub">المس أي كلمة في المصحف ثم «علّم الكلمة كخطأ» لتبقى مميزة بالأحمر.</p>')+'</div>';
+  // settings
+  h+='<div class="card"><h2>الإعدادات</h2><label class="f">عدد الآيات الجديدة يومياً<select id="sT">'+[1,2,3,4,5,6,7,8,10,12,15,20].map(v=>'<option value="'+v+'"'+(v===s.target?' selected':'')+'>'+ar(v)+'</option>').join('')+'</select></label>'+
+   '<label class="f">الحد الأقصى للمراجعة يومياً<select id="sCap">'+[10,15,20,25,30,40,50,99].map(v=>'<option value="'+v+'"'+(v===s.revCap?' selected':'')+'>'+ar(v)+'</option>').join('')+'</select></label>'+
+   '<label class="f">لون صفحة المصحف<select id="sPg"><option value="dark"'+(s.pgTone!=='ivory'?' selected':'')+'>أسود مع ذهبي</option><option value="ivory"'+(s.pgTone==='ivory'?' selected':'')+'>عاجي (ورق المصحف)</option></select></label>'+
+   '<label class="f">خط الواجهة<select id="sF">'+UIF.map(([f,l])=>'<option value="'+f+'"'+(f===uiFont()?' selected':'')+' style="font-family:\''+f+'\'">'+l+'</option>').join('')+'</select></label>'+
+   '<div class="chips" style="margin:8px 0">'+UIF.map(([f,l])=>'<button class="btn sm" data-uif="'+f+'" style="font-family:\''+f+'\'"'+(f===uiFont()?' aria-pressed="true"':'')+'>'+l.split(':')[0]+': ورد اليوم</button>').join('')+'</div>'+
+   '<label class="f" style="border:0">القارئ<span>محمد صديق المنشاوي (مرتل)</span></label></div>';
+  // backup
+  let snaps=[];try{snaps=JSON.parse(localStorage.getItem(LSS)||'[]')}catch(e){}
+  h+='<div class="card"><h2>النسخ الاحتياطي</h2><p class="sub">'+ar(S.ev.length)+' حدثاً في السجل. كل حدث له معرف فريد، فالدمج لا يكرر شيئاً.</p>'+
+   '<div class="chips"><button class="btn pri sm" data-bk="save">حفظ ملف نسخة احتياطية</button><button class="btn sm" data-bk="copy">نسخ النص</button></div>'+
+   '<h3>استيراد نسخة</h3><input type="file" id="impF" accept=".json,application/json"><textarea id="impT" placeholder="أو الصق نص النسخة هنا"></textarea><button class="btn sm" data-bk="check">فحص النسخة</button><div id="impR"></div>'+
+   (snaps.length?'<h3>نسخ محلية تلقائية</h3>'+snaps.map((x,i)=>'<div class="run"><span>'+ar(new Date(x.at).toLocaleString('en-GB'))+' · '+esc(x.why||'')+'</span><button class="btn sm" data-snap="'+i+'">استرجاع بالدمج</button></div>').join(''):'')+
+   '<h3>مسح التقدم</h3><p class="sub">يُسجَّل المسح كحدث في السجل (السجل نفسه لا يُحذف)، وتؤخذ نسخة محلية قبله.</p><button class="btn bad sm" id="reset">مسح كل التقدم</button></div>';
+  $('plan').innerHTML=h}
+const esc=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let impData=null;
+function checkImport(txt){impData=null;let o;try{o=JSON.parse(txt)}catch(e){$('impR').textContent='النص ليس نسخة صالحة (JSON غير صحيح).';return}
+  if(!o||o.app!=='hifz-15'||o.schema!==3||!Array.isArray(o.events)){$('impR').textContent='هذه ليست نسخة احتياطية لتطبيق سورة الحجر (الإصدار ٣).';return}
+  const ok=o.events.filter(e=>HC.validEvent(e,N)),have=new Set(S.ev.map(e=>e.id)),nw=ok.filter(e=>!have.has(e.id));
+  const ds=ok.map(e=>e.d).sort();impData={o,ok,nw};
+  $('impR').innerHTML='<p class="sub">النسخة بتاريخ '+esc(String(o.exportedAt||'').slice(0,10))+': '+ar(ok.length)+' حدثاً صالحاً'+(o.events.length-ok.length?' ('+ar(o.events.length-ok.length)+' غير صالح سيُتجاهل)':'')+(ds.length?'، من '+ar(ds[0])+' إلى '+ar(ds[ds.length-1]):'')+'. الجديد منها على هذا الجهاز: '+ar(nw.length)+'.</p><button class="btn ok sm" data-bk="merge">دمج النسخة</button>'}
+function mergeIn(o,ok){snapshot('قبل الاستيراد');const have=new Set(S.ev.map(e=>e.id));const nw=ok.filter(e=>!have.has(e.id));nw.forEach(e=>S.ev.push(e));
+  (o.mk||[]).forEach(k=>{if(typeof k==='string')S.mk[k]=1});
+  for(const d in o.time||{}){const a=o.time[d]||{},b=S.time[d]||{};S.time[d]={n:Math.max(+a.n||0,b.n||0),r:Math.max(+a.r||0,b.r||0)}}
+  for(const d in o.ward||{})if(!S.ward[d]&&Array.isArray(o.ward[d]))S.ward[d]=o.ward[d];
+  recompute();saveLocal();if(dbReady){new Set(nw.map(e=>e.d)).forEach(d=>q(()=>pushDay(d)));saveMk();saveTime()}return nw.length}
+$('plan').addEventListener('click',async e=>{const t=e.target;const ts=t.closest('[data-test]');if(ts){if(!startTest(ts.dataset.test))$('tmsg').textContent=ts.dataset.test==='h'?'لا توجد آيات صعبة مسجلة بعد.':'لا توجد آيات محفوظة كافية لهذا الاختبار. علّم آيات محفوظة أولاً.';return}const uf=t.closest('[data-uif]');if(uf){setUiFont(uf.dataset.uif);return}
+  const g=t.closest('[data-go]');if(g){const v=+g.dataset.go;setView('mus');setRange(v,v,true);return}
+  const r=t.closest('[data-run]');if(r){const[a,b,hd]=r.dataset.run.split('-');setView('mus');hide=hd;rev=new Set();document.querySelectorAll('[data-hide]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.hide===hd));setRange(+a,+b,true);return}
+  if(t.closest('[data-more]')){const s=S.settings,cur2=new Set(s.day.ids);let k=0;for(let i=1;i<=N&&k<s.target;i++)if(status(i)==='new'&&!cur2.has(i)){s.day.ids.push(i);k++}s.day.ids.sort((a,b)=>a-b);S.ward[s.day.date]=s.day.ids.slice();saveS();saveTime();renderPlan();todayLine();return}
+  if(t.closest('[data-clrmk]')){ask('ستُمسح كل علامات الأخطاء. هل أنت متأكد؟','نعم، امسح',()=>{S.mk={};saveMk();renderPlan()});return}
+  const sn=t.closest('[data-snap]');if(sn){let a=[];try{a=JSON.parse(localStorage.getItem(LSS)||'[]')}catch(x){}const x=a[+sn.dataset.snap];if(!x)return;
+    let ev=[],o={};try{if(x.v3){o=JSON.parse(x.v3);ev=(o.ev||[]).filter(z=>HC.validEvent(z,N))}else if(x.v1){const o1=JSON.parse(x.v1);ev=migV1(o1.a);o={mk:Object.keys(o1.mk||{})}}}catch(z){}
+    const n=mergeIn({mk:Array.isArray(o.mk)?o.mk:Object.keys(o.mk||{}),time:o.time,ward:o.ward},ev);paint();renderPlan();$('impR').textContent='استُرجع بالدمج: '+ar(n)+' حدثاً جديداً.';return}
+  const bk=t.closest('[data-bk]');if(bk){const k=bk.dataset.bk,txt=JSON.stringify(exportObj());
+    if(k==='save'){try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'application/json'}));a.download='hifz-alhijr-'+today()+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);$('impR').textContent='حُفظ الملف.'}
+      catch(x){$('impR').textContent=x&&x.code==='declined'?'أُلغي الحفظ.':'تعذر حفظ الملف هنا. استخدم «نسخ النص» واحفظه في الملاحظات.'}return}
+    if(k==='copy'){$('impT').value=txt;$('impT').select();try{await navigator.clipboard.writeText(txt);$('impR').textContent='نُسخ النص. احفظه في مكان آمن.'}catch(x){$('impR').textContent='النص ظاهر في المربع ومحدد؛ انسخه يدوياً.'}return}
+    if(k==='check'){checkImport($('impT').value);return}
+    if(k==='merge'&&impData){const n=mergeIn(impData.o,impData.ok);impData=null;paint();renderPlan();$('impR').textContent='تم الدمج: أُضيف '+ar(n)+' حدثاً.';return}}
+  if(t.id==='reset'){ask('سيُمسح كل تقدمك وعلامات الأخطاء في سورة الحجر (مع بقاء السجل ونسخة محلية). هل أنت متأكد؟','نعم، امسح',()=>{snapshot('قبل المسح');addEv([{k:'reset'}]);S.mk={};S.settings.day=null;saveMk();saveS();renderPlan();todayLine();paint()})}});
+$('plan').addEventListener('change',e=>{const id=e.target.id;
+  if(id==='impF'){const f=e.target.files[0];if(!f)return;f.text().then(x=>{$('impT').value=x;checkImport(x)});return}
+  if(id==='sF'){setUiFont(e.target.value);return}if(id==='sPg'){S.settings.pgTone=e.target.value;applyTone();saveS();return}
+  if(id==='sTN'){S.settings.tN=+e.target.value;saveS();return}
+  if(id==='sCap'){S.settings.revCap=+e.target.value;saveS();renderPlan();todayLine();return}
+  if(id==='sT'){const s=S.settings;s.target=+e.target.value;if(s.day&&s.day.date===today()&&!s.day.ids.some(n=>status(n)!=='new'))s.day=null;saveS();renderPlan();todayLine()}});
+
+/* statistics view (3.1): every number is computed from the event log */
+const pct=x=>ar(x)+'٪';
+const why=t=>'<details class="why"><summary>؟ طريقة الحساب</summary><p>'+t+'</p></details>';
+const dname=D=>['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'][new Date(D*864e5).getUTCDay()];
+function bigStat(val,label,ok,expl){return '<div class="bs"><b>'+(ok?val:'—')+'</b><span>'+(ok?label:label+': '+NA)+'</span>'+why(expl)+'</div>'}
+function renderStats(){
+  const X=HC.stats(S.ev,ST,N,TD,Object.keys(S.mk)),F=HC.forecast(ST,N,TD,30),cap=S.settings.revCap||25;
+  let h='<div class="card"><h2>إحصاءاتي</h2><div class="bigs">'+
+   bigStat(pct(X.memPct),'نسبة الحفظ ('+ar(X.hfz)+' من ٩٩)',true,'عدد الآيات المعلّمة محفوظة ÷ ٩٩ × ١٠٠.')+
+   bigStat(pct(X.masterPct),'نسبة الإتقان ('+ar(X.c.mem)+' آية)',true,'الآية متقنة إذا بلغت المستوى ٥ أو أعلى، ونجح تسميعها (درجة ٢ أو ٣) بعد فاصل فعلي لا يقل عن ٣٠ يوماً من التسميع السابق. أي تسميع لاحق بدرجة ٠ أو ١ يلغي الإتقان.')+
+   bigStat(X.d7&&pct(X.d7.unaided),'التسميع دون مساعدة (٧ أيام)',!!X.d7,'عدد التسميعات بدرجة ٢ أو ٣ ÷ كل التسميعات في آخر ٧ أيام. تُحتسب لكل آية في كل يوم درجة واحدة هي الأسوأ. تحتاج ٥ تسميعات على الأقل.')+
+   bigStat(X.d7&&pct(X.d7.perf),'مؤشر أداء التسميع (٧ أيام)',!!X.d7,'متوسط نقاط الدرجات: لم أتذكر = ٠، بمساعدة = ٣٣، مع تردد = ٦٧، دون تردد = ١٠٠. يختلف عن نسبة «دون مساعدة» لأنه يميز بين التردد والطلاقة. تحتاج ٥ تسميعات على الأقل.')+
+   bigStat(X.link&&pct(X.link.perf),'إتقان الربط بين الآيات',!!X.link,'يُحسب من تسميع آية بعد الآية التي قبلها مباشرة: اختبار «الآية التالية»، وتقييم المقطع المتصل لكل آية بعد الأولى. متوسط النقاط نفسه (٠، ٣٣، ٦٧، ١٠٠)، بدرجة واحدة لكل آية في اليوم. يحتاج ٥ انتقالات على الأقل.')+
+   bigStat(ar(X.streak.cur)+' يوم','أيام الالتزام المتتالية (الأطول '+ar(X.streak.best)+')',true,'الأيام المتتالية حتى اليوم (أو أمس إن لم تبدأ اليوم) التي فيها تقييم واحد على الأقل أو آية جديدة.')+
+   '</div></div>';
+  // accuracy by period
+  const row=(l,r)=>'<tr><td>'+l+'</td><td>'+(r?pct(r.unaided):'<small>'+NA+'</small>')+'</td><td>'+(r?pct(r.perf):'<small>'+NA+'</small>')+'</td><td>'+(r?ar(r.n):'—')+'</td></tr>';
+  h+='<div class="card"><h2>التسميع حسب المدة</h2><table class="lg"><tr><th>المدة</th><th>دون مساعدة</th><th>مؤشر الأداء</th><th>تسميعات</th></tr>'+row('اليوم',X.today)+row('آخر ٧ أيام',X.d7)+row('منذ البداية',X.all)+'</table>'+
+   why('اليوم يحتاج ٣ تسميعات على الأقل، وبقية المدد ٥. التسميع المتكرر للآية نفسها في اليوم نفسه يُسجَّل كله، لكن يُحتسب مرة واحدة بأسوأ درجة.')+'</div>';
+  // linking
+  h+='<div class="card"><h2>الربط بين الآيات</h2>'+(X.link?'<p class="sub">مؤشر الربط '+pct(X.link.perf)+' · دون مساعدة '+pct(X.link.unaided)+' · من '+ar(X.link.n)+' انتقالاً.</p>':'<p class="sub">'+NA+' ('+ar(X.linkN)+' من ٥ انتقالات). استخدم اختبار «الآية التالية» أو قيّم المقطع المتصل.</p>')+
+   (X.weakLinks.length?'<p class="sub">انتقالات ضعيفة في آخر تسميع لها:</p><div class="chips">'+X.weakLinks.map(v=>'<button class="btn sm" data-rg="'+(v-1)+'-'+v+'">'+ar(v-1)+' ← '+ar(v)+'</button>').join('')+'</div>':'')+'</div>';
+  // forecast
+  const f7=F.slice(0,7),mx=Math.max(1,...f7),s7=f7.reduce((a,b)=>a+b,0),s30=F.reduce((a,b)=>a+b,0),pk=F.indexOf(Math.max(...F));
+  h+='<div class="card"><h2>توقع عبء المراجعة</h2><div class="fc">'+f7.map((n,k)=>'<div class="fr"><span>'+(k===0?'اليوم':dname(TD+k))+'</span><i style="width:'+(n/mx*100)+'%"'+(n>cap?' class="over"':'')+'></i><b>'+ar(n)+'</b></div>').join('')+'</div>'+
+   '<p class="sub">الأيام ٧ القادمة: '+ar(s7)+' مراجعة · الأيام ٣٠ القادمة: '+ar(s30)+' مراجعة'+(s30?' · أعلى يوم: '+ar(F[pk])+' ('+ar(HC.dstr(TD+pk).slice(5).replace('-','/'))+')':'')+'.</p>'+
+   why('الحد الأدنى المتوقع: لكل آية محفوظة يُفترض أن كل مراجعة قادمة تنجح دون تردد فترتفع درجة. كل خطأ يضيف مراجعات، والآيات الجديدة تضيف مراجعة بعد يوم من حفظها. المتأخر يُحسب على اليوم. الأعمدة الحمراء تتجاوز حدك اليومي ('+ar(cap)+').')+'</div>';
+  // 14 days chart: new vs recited
+  const L=HC.dayLog(S.ev,S.time,S.ward,N),eff=HC.effGrades(S.ev),perDay={};eff.forEach(x=>perDay[x.d]=(perDay[x.d]||0)+1);
+  const days=[...Array(14)].map((_,k)=>addDays(today(),k-13)),vals=days.map(d=>[(L[d]||{}).marks||0,perDay[d]||0]),m2=Math.max(1,...vals.flat());
+  h+='<div class="card"><h2>آخر ١٤ يوماً</h2><div class="ch">'+vals.map(([a,b],k)=>'<div class="cc"><div class="cb"><i class="n" style="height:'+(a/m2*100)+'%"></i><i class="r" style="height:'+(b/m2*100)+'%"></i></div><span>'+ar(days[k].slice(8))+'</span></div>').join('')+'</div>'+
+   '<div class="legend"><span><i class="s-mem"></i>آيات جديدة</span><span><i class="s-rev"></i>آيات مُسمَّعة</span></div>'+
+   '<p class="sub">متوسط الإنجاز اليومي: '+(X.avgDaily!=null?fmt1(X.avgDaily)+' آية في يوم النشاط ('+ar(X.act14)+' أيام نشاط من ١٤)':NA)+'.<br>التاريخ المتوقع لإتمام السورة: '+(X.finish==='done'?'أتممت الحفظ':X.finish!=null?ar(HC.dstr(X.finish)):NA)+'.</p>'+
+   why('متوسط الإنجاز = الآيات الجديدة في آخر ١٤ يوماً ÷ أيام النشاط فيها. التاريخ المتوقع = اليوم + (المتبقي ÷ متوسط الإنجاز) ÷ (أيام النشاط ÷ ١٤). يظهر بعد ٣ أيام نشاط على الأقل.')+'</div>';
+  // hardest
+  h+='<div class="card"><h2>أصعب الآيات</h2>'+(X.hard.length?'<table class="lg"><tr><th>الآية</th><th>لم أتذكر</th><th>بمساعدة</th><th>أخطاء الكلمات</th><th>النقاط</th><th></th></tr>'+X.hard.map(x=>'<tr><td>'+ar(x.v)+'</td><td>'+ar(x.forget)+'</td><td>'+ar(x.help)+'</td><td>'+ar(x.marks)+'</td><td><b>'+ar(x.score)+'</b></td><td><button class="btn sm" data-rg="'+x.v+'-'+x.v+'">افتح</button></td></tr>').join('')+'</table>':'<p class="sub">لا توجد آيات صعبة حتى الآن.</p>')+
+   why('النقاط = (أيام «لم أتذكر» × ٢) + (أيام «بمساعدة») + (عدد الكلمات المعلّمة خطأً). كل يوم يُحتسب مرة واحدة بأسوأ درجة، فلا يُحتسب النسيان نفسه مرتين.')+'</div>';
+  // weekly log
+  let wr='';for(let w=0;w<8;w++){let nw=0,rc=0,sm=0,mins=0,act=0,wd=0,wn=0;
+    for(let k=0;k<7;k++){const d=addDays(today(),-(w*7+k)),x=L[d]||{marks:0,minN:0,minR:0};const g=eff.filter(e=>e.d===d);nw+=x.marks||0;rc+=g.length;sm+=g.reduce((s,e)=>s+HC.SCORE(e.g),0);mins+=(x.minN||0)+(x.minR||0);if((x.marks||0)>0||g.length)act++;const z=wardDone(d);if(z!==null){wn++;if(z)wd++}}
+    const st=addDays(today(),-(w*7+6));wr+='<tr><td>'+ar(st.slice(5).replace('-','/'))+'</td><td>'+ar(nw)+'</td><td>'+ar(rc)+'</td><td>'+(rc>=5?pct(Math.round(sm/rc)):'<small>'+NA+'</small>')+'</td><td>'+ar(mins)+'</td><td>'+ar(act)+'/٧</td><td>'+(wn?ar(wd)+'/'+ar(wn):'—')+'</td></tr>'}
+  h+='<div class="card"><h2>السجل الأسبوعي</h2><div style="overflow:auto"><table class="lg"><tr><th>من</th><th>جديد</th><th>تسميع</th><th>الأداء</th><th>دقائق</th><th>التزام</th><th>الورد</th></tr>'+wr+'</table></div>'+
+   why('كل صف ٧ أيام تبدأ من التاريخ المذكور. التزام: أيام فيها تقييم أو آية جديدة. الورد: أيام أُتم فيها حفظ ورد اليوم من الأيام التي حُدد فيها ورد. الأداء يحتاج ٥ تسميعات على الأقل.')+'</div>';
+  $('stats').innerHTML=h}
+$('stats').addEventListener('click',e=>{const r=e.target.closest('[data-rg]');if(r){const[a,b]=r.dataset.rg.split('-').map(Number);setView('mus');setRange(a,b,true)}});
+
+$('dlgN').onclick=()=>$('dlg').classList.remove('on');
+$('dlgY').onclick=()=>{$('dlg').classList.remove('on');const f=dlgAct;dlgAct=null;if(f)f()};
+let dlgAct=null;function ask(msg,yes,f){$('dlgT').textContent=msg;$('dlgY').textContent=yes;dlgAct=f;$('dlg').classList.add('on')}
+
+/* init */
+function uiFont(){return S.settings.uiFont||'Cairo'}
+function setUiFont(f){S.settings.uiFont=f;document.documentElement.style.setProperty('--ui','"'+f+'"');saveS();if(view==='plan')renderPlan()}
+document.documentElement.style.setProperty('--ui','"'+uiFont()+'"');
+function applyTone(){document.documentElement.classList.toggle('ivory',S.settings.pgTone==='ivory')}applyTone();
+function applyFontTone(){document.documentElement.style.setProperty('--ui','"'+uiFont()+'"');applyTone()}
+loadOpts();
+{const ps=S.settings.pos,ids=todayNew();
+  if(ps&&ps.from>=1&&ps.to<=N&&ps.from<=ps.to){R.from=ps.from;R.to=ps.to;page=ps.page>=P0&&ps.page<=P1?ps.page:vPage[R.from];if(['none','range','page'].includes(ps.hide)){hide=ps.hide;document.querySelectorAll('[data-hide]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.hide===hide))}}
+  else{if(ids.length){R.from=ids[0];R.to=ids[ids.length-1]}else{R.from=1;R.to=N}page=vPage[R.from]||P0}loadOpts()}
+/* last position: saved 2 s after the last change */
+let posT=null,posK=[page,R.from,R.to,hide].join('|');setInterval(()=>{const k=[page,R.from,R.to,hide].join('|');if(k===posK)return;posK=k;clearTimeout(posT);posT=setTimeout(()=>{S.settings.pos={page,from:R.from,to:R.to,hide};saveS()},2000)},1000);
+todayLine();showPage(page);
+$('pstat').textContent='المقطع: الآيات '+ar(R.from)+' إلى '+ar(R.to)+'. المس أي آية في الصفحة لخيارات أكثر.';
+/*__TESTHOOK__*/
+document.addEventListener('keydown',e=>{if(e.target.matches('select,input'))return;if(e.key==='ArrowLeft')showPage(page+1);else if(e.key==='ArrowRight')showPage(page-1)});
+}
+</script>
+</body>
+</html>

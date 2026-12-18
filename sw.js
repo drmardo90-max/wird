@@ -1,5 +1,5 @@
 /* WIRD service worker: app shell precache + cache-first fonts */
-const VERSION = '1.4.7';
+const VERSION = '1.4.8';
 const SHELL = 'wird-shell-' + VERSION;
 const FONTS = 'wird-fonts-v1';
 const UI = 'wird-ui-v1';

@@ -1,7 +1,7 @@
 /* WIRD app (Phase 1): Mushaf reader, daily wird by Hijri date, progress, prayer mode, backup, offline. */
 (function () {
 'use strict';
-const VERSION = '1.4.0';
+const VERSION = '1.4.1';
 const FONT_BASE = (location.hostname === 'localhost' && new URLSearchParams(location.search).get('fb')) || 'https://cdn.jsdelivr.net/npm/quran-qcf4@1.1.0/fonts-woff2/';
 const FONT_CACHE = 'wird-fonts-v1';
 const KEY = 'wird_v1';
@@ -293,7 +293,7 @@ function renderMenu() {
       '<input type="file" id="fImp" accept="application/json,.json" hidden><div class="sub" id="impR" style="margin-top:6px"></div></div>' +
     '<div class="row"><button class="btn" data-a="close">إغلاق القائمة</button></div>' +
     '<div class="foot">وِرْد · الإصدار ' + VERSION + ' · النص: مجمع الملك فهد (حفص v18) · الخط: QCF4</div>' +
-    '<div class="sig">𓂆 ɖʀ.ʍօӄʀɛɖ ✌</div>';
+    '<div class="sig">ɖʀ.ʍօӄʀɛɖ</div>';
   wireMenu();
   offlineStatus();
 }

@@ -1,7 +1,7 @@
 /* WIRD app (Phase 1): Mushaf reader, daily wird by Hijri date, progress, prayer mode, backup, offline. */
 (function () {
 'use strict';
-const VERSION = '1.4.3';
+const VERSION = '1.4.4';
 const FONT_BASE = (location.hostname === 'localhost' && new URLSearchParams(location.search).get('fb')) || 'https://cdn.jsdelivr.net/npm/quran-qcf4@1.1.0/fonts-woff2/';
 const FONT_CACHE = 'wird-fonts-v1';
 const KEY = 'wird_v1';
@@ -30,6 +30,7 @@ const tones = () => { const T = themeOf(S.settings.theme); return T.l ? [['أس�
 /* ---------- day / hijri ---------- */
 const todayIso = () => WC.iso(new Date());
 function refreshDay() { H = WC.hijri(todayIso(), S.ov); W = WC.wird(H); }
+const dayKey = () => H.key + '-' + H.d;   // the wird day the open page belongs to
 const hijriStr = h => ar(h.d) + ' ' + WC.MONTHS[h.m - 1] + ' ' + ar(h.y) + 'هـ';
 const hk = () => H.key + '-' + String(H.d).padStart(2, '0');
 
@@ -163,7 +164,7 @@ function logPage(p) {
 function go(p, fromTurn) {
   p = Math.max(1, Math.min(604, p | 0)); if (p === page) return;
   if (fromTurn && p === page + 1) logPage(page);
-  page = p; S.page = p; pageShownAt = Date.now(); if (V.cur && Math.abs(IX.wordPage.get(V.cur) - p) > 1) V.cur = 0; V.streak = 0; save(); render();
+  page = p; S.page = p; S.pday = dayKey(); pageShownAt = Date.now(); if (V.cur && Math.abs(IX.wordPage.get(V.cur) - p) > 1) V.cur = 0; V.streak = 0; save(); render();
 }
 const next = () => { if (page === 604) { logPage(604); save(); paintBars(); return; } go(page + 1, true); };
 const prev = () => go(page - 1, false);
@@ -221,7 +222,7 @@ function exitPrayer() {
   paintBars(); setTimeout(() => fit(M.pages[page - 1].length), 300);
 }
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') { if (!wakeLock) lockScreen(); if (nsVideo && S.settings.awake !== false) nsVideo.play().catch(() => {}); const old = H && H.key + H.d; refreshDay(); if (old !== H.key + H.d) paintBars(); }
+  if (document.visibilityState === 'visible') { if (!wakeLock) lockScreen(); if (nsVideo && S.settings.awake !== false) nsVideo.play().catch(() => {}); const old = H && H.key + H.d; refreshDay(); if (old !== H.key + H.d) { paintBars(); if (M && !V.on && !prayer && S.pday !== dayKey()) go(IX.juzPages[W.juz][0]); } }
 });
 
 /* ---------- appearance ---------- */
@@ -491,7 +492,9 @@ applyLook();
 (self.MUSHAF ? Promise.resolve(self.MUSHAF) : fetch('mushaf.json').then(r => r.json())).then(m => {
   M = m; IX = WC.buildIndex(M); refreshDay();
   let fresh = true; try { fresh = !localStorage.getItem(KEY); } catch (e) { }
-  if (fresh) page = IX.juzPages[W.juz][0];
+  // same wird day: reopen on the last page; a new wird day: open at the start of today's juz
+  if (fresh || (S.pday && S.pday !== dayKey())) page = IX.juzPages[W.juz][0];
+  S.pday = dayKey();
   const qp = +new URLSearchParams(location.search).get('p'); if (qp >= 1 && qp <= 604) page = qp;
   S.page = page; save(); render();
   // warm up the voice engine in the background (only for someone who has used voice before, so no download for others)

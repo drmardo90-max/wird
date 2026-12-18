@@ -1,5 +1,5 @@
 /* WIRD service worker: app shell precache + cache-first fonts */
-const VERSION = '1.4.1';
+const VERSION = '1.4.2';
 const SHELL = 'wird-shell-' + VERSION;
 const FONTS = 'wird-fonts-v1';
 const UI = 'wird-ui-v1';
@@ -14,6 +14,8 @@ self.addEventListener('fetch', e => {
   if (u.hostname === 'cdn.jsdelivr.net' && u.pathname.includes('quran-qcf4')) { e.respondWith(cacheFirst(FONTS, e.request)); return; }
   if (u.hostname === 'tilawa.dev') { e.respondWith(cacheFirst('wird-voice-v1', e.request)); return; }
   if (u.hostname === 'fonts.googleapis.com' || u.hostname === 'fonts.gstatic.com') { e.respondWith(cacheFirst(UI, e.request)); return; }
+  // voice engine files are large and versioned by path: keep them in a cache that survives app updates
+  if (u.origin === location.origin && (u.pathname.includes('/tilawa/'))) { e.respondWith(cacheFirst('wird-voice-files-v1', e.request)); return; }
   if (u.origin === location.origin) {
     // network-first for the page so updates arrive; cache fallback offline
     // network first (updates arrive immediately), cache as offline fallback

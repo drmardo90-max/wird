@@ -1,7 +1,7 @@
 /* WIRD app (Phase 1): Mushaf reader, daily wird by Hijri date, progress, prayer mode, backup, offline. */
 (function () {
 'use strict';
-const VERSION = '1.4.1';
+const VERSION = '1.4.2';
 const FONT_BASE = (location.hostname === 'localhost' && new URLSearchParams(location.search).get('fb')) || 'https://cdn.jsdelivr.net/npm/quran-qcf4@1.1.0/fonts-woff2/';
 const FONT_CACHE = 'wird-fonts-v1';
 const KEY = 'wird_v1';
@@ -386,6 +386,11 @@ const V = { on: false, mod: null, tl: null, sess: null, mic: null, cur: 0, cand:
 let voiceMod = null;
 let voiceModReady = null;
 const loadVoiceMod = () => voiceMod || (voiceMod = import('./voice.js').then(m => (voiceModReady = m)));
+/* 1.4.2: the model is prepared once per app launch, in the background, so a tap only has to open the microphone */
+let tlP = null;
+const progress = p => { if (!p.fromCache && p.total > 2e6) vStatus('load', 'تحميل ' + ar(Math.round(p.fraction * 100)) + '٪'); V.info = 'تنزيل النموذج ' + ar(Math.round(p.fraction * 100)) + '٪'; dbg(); };
+const prepTilawa = () => tlP || (tlP = loadVoiceMod().then(mod => mod.createTilawa({ tier: 'auto', assetBase: new URL('tilawa/v2/', location.href).href, onProgress: p => { if (V.on) progress(p); } }))
+  .then(tl => (V.tl = tl)).catch(e => { tlP = null; throw e; }));
 function vStatus(state, txt) {
   V.state = state; const d = $('vDot'); d.className = 'vd' + (state === 'off' ? '' : ' ' + state);
   $('vTxt').textContent = txt; $('vBtn').classList.toggle('on', V.on);
@@ -451,7 +456,7 @@ async function voiceStart() {
   try {
     const mod = await loadVoiceMod();
     if (!prepared) { try { prepared = mod.prepareMicrophone(); } catch (e) { prepared = null; } }
-    if (!V.tl) V.tl = await mod.createTilawa({ tier: 'auto', assetBase: new URL('tilawa/v2/', location.href).href, onProgress: p => { if (!p.fromCache && p.total > 2e6) vStatus('load', 'تحميل ' + ar(Math.round(p.fraction * 100)) + '٪'); V.info = 'تنزيل النموذج ' + ar(Math.round(p.fraction * 100)) + '٪'; dbg(); } });
+    if (!V.tl) { if (tlP) vStatus('load', 'تجهيز…'); await prepTilawa(); }
     if (!V.on) { if (prepared) prepared.release(); return; }
     V.sess = V.tl.startFreeRecitation({ minConfidence: 0.6 });
     V.sess.subscribe(onVoiceEvent);
@@ -489,7 +494,9 @@ applyLook();
   if (fresh) page = IX.juzPages[W.juz][0];
   const qp = +new URLSearchParams(location.search).get('p'); if (qp >= 1 && qp <= 604) page = qp;
   S.page = page; save(); render();
-  setTimeout(() => { if (location.protocol === 'https:' || location.hostname === 'localhost') loadVoiceMod().catch(() => {}); }, 3000);
+  // warm up the voice engine in the background (only for someone who has used voice before, so no download for others)
+  setTimeout(() => { if (location.protocol !== 'https:' && location.hostname !== 'localhost') return; const used = (S.ev || []).some(e => e.k === 'vs');
+    (used ? prepTilawa() : loadVoiceMod()).catch(() => {}); }, 1500);
   if (location.hostname === 'localhost' && /menu=1/.test(location.search)) openMenu();
   setInterval(() => { const old = H.key + H.d; refreshDay(); if (old !== H.key + H.d) paintBars(); }, 60000);
 }).catch(e => { $('msg').textContent = 'تعذّر تحميل بيانات المصحف. (' + (e && e.message || e) + ')'; });

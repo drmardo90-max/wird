@@ -1,7 +1,7 @@
 /* WIRD app (Phase 1): Mushaf reader, daily wird by Hijri date, progress, prayer mode, backup, offline. */
 (function () {
 'use strict';
-const VERSION = '1.4.4';
+const VERSION = '1.4.5';
 const FONT_BASE = (location.hostname === 'localhost' && new URLSearchParams(location.search).get('fb')) || 'https://cdn.jsdelivr.net/npm/quran-qcf4@1.1.0/fonts-woff2/';
 const FONT_CACHE = 'wird-fonts-v1';
 const KEY = 'wird_v1';
@@ -31,6 +31,16 @@ const tones = () => { const T = themeOf(S.settings.theme); return T.l ? [['أس�
 const todayIso = () => WC.iso(new Date());
 function refreshDay() { H = WC.hijri(todayIso(), S.ov); W = WC.wird(H); }
 const dayKey = () => H.key + '-' + H.d;   // the wird day the open page belongs to
+const juzDone = p => IX.juzPages.some(l => l && l.length && l[l.length - 1] === p);   // stopped on the last page of a juz
+function offerToday() {
+  const first = IX.juzPages[W.juz][0]; if (page === first || IX.juzPages[W.juz].includes(page)) return;
+  let b = document.getElementById('dayBan'); if (!b) { b = document.createElement('div'); b.id = 'dayBan'; document.body.appendChild(b); }
+  b.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:30;background:var(--panel);color:var(--ink);border:2px solid var(--gold);border-radius:14px;padding:10px 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;box-shadow:0 6px 24px rgba(0,0,0,.35);font-size:16px';
+  b.innerHTML = '<span style="flex:1;min-width:150px">بدأ ورد اليوم: الجزء ' + ar(W.juz) + '. أكمل ما بقي أو انتقل إليه.</span>' +
+    '<button data-b="go" style="min-height:42px;padding:0 12px;border-radius:10px;border:0;background:var(--gold);color:var(--on);font-weight:800">انتقل للجزء ' + ar(W.juz) + '</button>' +
+    '<button data-b="x" style="min-height:42px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:none">أكمل هنا</button>';
+  b.onclick = e => { const k = e.target.dataset && e.target.dataset.b; if (!k) return; b.remove(); if (k === 'go') go(first); };
+}
 const hijriStr = h => ar(h.d) + ' ' + WC.MONTHS[h.m - 1] + ' ' + ar(h.y) + 'هـ';
 const hk = () => H.key + '-' + String(H.d).padStart(2, '0');
 
@@ -222,7 +232,7 @@ function exitPrayer() {
   paintBars(); setTimeout(() => fit(M.pages[page - 1].length), 300);
 }
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') { if (!wakeLock) lockScreen(); if (nsVideo && S.settings.awake !== false) nsVideo.play().catch(() => {}); const old = H && H.key + H.d; refreshDay(); if (old !== H.key + H.d) { paintBars(); if (M && !V.on && !prayer && S.pday !== dayKey()) go(IX.juzPages[W.juz][0]); } }
+  if (document.visibilityState === 'visible') { if (!wakeLock) lockScreen(); if (nsVideo && S.settings.awake !== false) nsVideo.play().catch(() => {}); const old = H && H.key + H.d; refreshDay(); if (old !== H.key + H.d) { paintBars(); if (M && !V.on && !prayer && S.pday !== dayKey()) { if (juzDone(page)) go(IX.juzPages[W.juz][0]); else offerToday(); } } }
 });
 
 /* ---------- appearance ---------- */
@@ -492,8 +502,10 @@ applyLook();
 (self.MUSHAF ? Promise.resolve(self.MUSHAF) : fetch('mushaf.json').then(r => r.json())).then(m => {
   M = m; IX = WC.buildIndex(M); refreshDay();
   let fresh = true; try { fresh = !localStorage.getItem(KEY); } catch (e) { }
-  // same wird day: reopen on the last page; a new wird day: open at the start of today's juz
-  if (fresh || (S.pday && S.pday !== dayKey())) page = IX.juzPages[W.juz][0];
+  // same wird day: reopen on the last page. A new wird day: open today's juz only if the last juz was finished;
+  // otherwise stay where the reading stopped (e.g. midnight passed mid-wird) and offer today's juz in a banner
+  if (fresh) page = IX.juzPages[W.juz][0];
+  else if (S.pday && S.pday !== dayKey()) { if (juzDone(page)) page = IX.juzPages[W.juz][0]; else setTimeout(offerToday, 800); }
   S.pday = dayKey();
   const qp = +new URLSearchParams(location.search).get('p'); if (qp >= 1 && qp <= 604) page = qp;
   S.page = page; save(); render();

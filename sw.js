@@ -1,5 +1,5 @@
 /* WIRD service worker: app shell precache + cache-first fonts */
-const VERSION = '1.4.2';
+const VERSION = '1.4.3';
 const SHELL = 'wird-shell-' + VERSION;
 const FONTS = 'wird-fonts-v1';
 const UI = 'wird-ui-v1';
@@ -19,7 +19,7 @@ self.addEventListener('fetch', e => {
   if (u.origin === location.origin) {
     // network-first for the page so updates arrive; cache fallback offline
     // network first (updates arrive immediately), cache as offline fallback
-    e.respondWith(fetch(e.request).then(r => { if (r.ok) { const c = r.clone(); caches.open(SHELL).then(x => x.put(e.request, c)); } return r; })
+    e.respondWith(fetch(e.request, { cache: 'no-cache' }).then(r => { if (r.ok) { const c = r.clone(); caches.open(SHELL).then(x => x.put(e.request, c)); } return r; })
       .catch(() => caches.match(e.request, { ignoreSearch: true }).then(r => r || caches.match('index.html'))));
   }
 });

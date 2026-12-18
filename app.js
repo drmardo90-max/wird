@@ -1,7 +1,7 @@
 /* WIRD app (Phase 1): Mushaf reader, daily wird by Hijri date, progress, prayer mode, backup, offline. */
 (function () {
 'use strict';
-const VERSION = '1.3.6';
+const VERSION = '1.4.0';
 const FONT_BASE = (location.hostname === 'localhost' && new URLSearchParams(location.search).get('fb')) || 'https://cdn.jsdelivr.net/npm/quran-qcf4@1.1.0/fonts-woff2/';
 const FONT_CACHE = 'wird-fonts-v1';
 const KEY = 'wird_v1';
@@ -23,9 +23,9 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
 let M, IX, page = S.page || 1, H, W, pageShownAt = Date.now(), prayer = false, wakeLock = null;
-const TONES = { dark: [['عاجي فاتح', '#f3e7c7'], ['ذهبي', '#f0d27a'], ['أبيض', '#ffffff']], ivory: [['أسود', '#17120a'], ['بني داكن', '#2b1c0a'], ['كحلي', '#14213d']], light: [['أسود', '#111111'], ['بني داكن', '#2b1c0a'], ['كحلي', '#14213d']] };
-const THEMES = [['dark', 'أسود وذهبي'], ['ivory', 'عاجي (ورق المصحف)'], ['light', 'أبيض وذهبي']];
-const tones = () => TONES[TONES[S.settings.theme] ? S.settings.theme : 'dark'];
+/* 1.4: shared mood themes (themes.js, same set as HIFZ) */
+const tones = () => { const T = themeOf(S.settings.theme); return T.l ? [['أسود', T.ptext], ['بني داكن', '#2b1c0a'], ['كحلي', '#14213d']] : [['فاتح', T.ptext], ['لون التطبيق', T.acc2], ['أبيض', '#ffffff']]; };
+{ const st = document.createElement('style'); st.textContent = THEME_CSS; document.head.appendChild(st); }
 
 /* ---------- day / hijri ---------- */
 const todayIso = () => WC.iso(new Date());
@@ -227,9 +227,13 @@ document.addEventListener('visibilitychange', () => {
 /* ---------- appearance ---------- */
 function applyLook() {
   const s = S.settings, r = document.documentElement.style;
-  THEMES.forEach(([k]) => document.body.classList.toggle(k, s.theme === k));
-  r.setProperty('--ptext', tones()[s.tone][1]);
-  const tc = document.querySelector('meta[name=theme-color]'); if (tc) tc.content = s.theme === 'light' ? '#FFFFFF' : '#090807';  r.setProperty('--dim', s.dim);
+  const T = themeOf(s.theme), set = (k, v) => r.setProperty(k, v);
+  set('--bg', T.bg); set('--panel', T.panel); set('--field', T.field); set('--menu', T.bg); set('--track', T.track); set('--on', T.on);
+  set('--ovl', T.l ? 'rgba(40,30,10,.28)' : 'rgba(0,0,0,.6)'); set('--ink', T.ink); set('--mute', T.mute); set('--gold', T.acc); set('--gold2', T.acc2);
+  set('--goldd', T.accd); set('--line', T.line); set('--page', T.page); set('--hl', T.hl); set('--hdr', 'color-mix(in srgb,' + T.acc + ' 18%,transparent)');
+  r.colorScheme = T.l ? 'light' : 'dark';
+  r.setProperty('--ptext', (tones()[s.tone] || tones()[0])[1]);
+  const tc = document.querySelector('meta[name=theme-color]'); if (tc) tc.content = T.bg;  r.setProperty('--dim', s.dim);
 }
 
 /* ---------- menu ---------- */
@@ -275,7 +279,7 @@ function renderMenu() {
     '</div>' +
     '<div class="card"><h2>العرض</h2>' +
       '<label class="sw">إظهار التاريخ الهجري أعلى الشاشة <input type="checkbox" id="cbHijri"' + (s.hijri ? ' checked' : '') + '></label>' +
-      '<h3>لون صفحة المصحف</h3><div class="seg" id="segTheme">' + THEMES.map(([k, n]) => '<button data-m="' + k + '" class="' + (s.theme === k ? 'on' : '') + '">' + n + '</button>').join('') + '</div>' +
+      '<h3>الألوان حسب مزاجك</h3><div class="thms" id="segTheme">' + THEMES.map(x => themeSwatch(x, x.k === themeOf(s.theme).k)).join('') + '</div>' +
       '<h3>لون النص</h3><div class="seg" id="segTone">' + tones().map((t, i) => '<button data-t="' + i + '" class="' + (s.tone === i ? 'on' : '') + '">' + t[0] + '</button>').join('') + '</div>' +
       '<label class="sw">إبقاء الشاشة مضاءة أثناء القراءة <input type="checkbox" id="cbAwake"' + (s.awake !== false ? ' checked' : '') + '></label>' +
       '<label class="sw">إظهار مؤشر الكلمة الحالية (مع الصوت) <input type="checkbox" id="cbMarker"' + (s.marker ? ' checked' : '') + '></label>' +
@@ -288,7 +292,8 @@ function renderMenu() {
       '<div class="row" style="margin-top:10px"><button class="btn" data-a="export">تصدير نسخة</button><button class="btn" data-a="import">استيراد نسخة</button></div>' +
       '<input type="file" id="fImp" accept="application/json,.json" hidden><div class="sub" id="impR" style="margin-top:6px"></div></div>' +
     '<div class="row"><button class="btn" data-a="close">إغلاق القائمة</button></div>' +
-    '<div class="foot">وِرْد · الإصدار ' + VERSION + ' · النص: مجمع الملك فهد (حفص v18) · الخط: QCF4</div>';
+    '<div class="foot">وِرْد · الإصدار ' + VERSION + ' · النص: مجمع الملك فهد (حفص v18) · الخط: QCF4</div>' +
+    '<div class="sig">𓂆 ɖʀ.ʍօӄʀɛɖ ✌</div>';
   wireMenu();
   offlineStatus();
 }
@@ -303,7 +308,7 @@ function wireMenu() {
   $('cbAwake').onchange = e => { S.settings.awake = e.target.checked; save(); if (e.target.checked) lockScreen(); else { if (wakeLock && !prayer && !V.on) wakeLock.release().catch(() => {}); if (nsVideo && !prayer && !V.on) nsVideo.pause(); } };
   $('cbMarker').onchange = e => { S.settings.marker = e.target.checked; save(); paintCur(); };
   $('cbHijri').onchange = e => { S.settings.hijri = e.target.checked; save(); paintBars(); };
-  m.querySelectorAll('#segTheme button').forEach(b => b.onclick = () => { S.settings.theme = b.dataset.m; S.settings.tone = 0; save(); applyLook(); renderMenu(); });
+  m.querySelectorAll('#segTheme [data-thm]').forEach(b => b.onclick = () => { S.settings.theme = b.dataset.thm; S.settings.tone = 0; save(); applyLook(); renderMenu(); });
   m.querySelectorAll('#segTone button').forEach(b => b.onclick = () => { S.settings.tone = +b.dataset.t; save(); applyLook(); renderMenu(); });
   $('rgDim').oninput = e => { S.settings.dim = +e.target.value; applyLook(); save(); };
   $('fImp').onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(importData).catch(() => { $('impR').textContent = 'تعذّرت قراءة الملف.'; }); };

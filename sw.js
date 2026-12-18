@@ -1,9 +1,9 @@
 /* WIRD service worker: app shell precache + cache-first fonts */
-const VERSION = '1.3.6';
+const VERSION = '1.4.0';
 const SHELL = 'wird-shell-' + VERSION;
 const FONTS = 'wird-fonts-v1';
 const UI = 'wird-ui-v1';
-const FILES = ['./', 'index.html', 'app.js', 'core.js', 'mushaf.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'voice.js'];
+const FILES = ['./', 'index.html', 'app.js', 'core.js', 'mushaf.js', 'themes.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'voice.js'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(SHELL).then(c => c.addAll(FILES))); });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('wird-shell-') && k !== SHELL).map(k => caches.delete(k)))).then(() => self.clients.claim()));
